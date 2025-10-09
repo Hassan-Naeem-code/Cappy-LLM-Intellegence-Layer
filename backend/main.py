@@ -1,79 +1,127 @@
-from fastapi import FastAPI, HTTPException, Depends, File, UploadFile
+"""
+FastAPI Backend with Intelligence Layer Integration
+"""
+
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from contextlib import asynccontextmanager
-import os
-from dotenv import load_dotenv
+from pydantic import BaseModel, Field
+from typing import Optional, List, Dict, Any
+import sys
+from pathlib import Path
 
-from app.api.routes import chat_simple as chat, auth, users, conversations, files
-from app.core.config import settings
-from app.core.database import init_db
-from app.middleware.token_counter import TokenCounterMiddleware
-from app.middleware.rate_limiter import RateLimiterMiddleware
+# Add intelligence layer to path
+sys.path.insert(0, str(Path(__file__).parent.parent / "intelligence-layer"))
 
-load_dotenv()
+from core.orchestrator import IntelligenceOrchestrator
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Startup
-    await init_db()
-    yield
-    # Shutdown
-    pass
-
+# Create FastAPI app
 app = FastAPI(
-    title="Cappy Intelligence Layer API",
-    description="Advanced LLM with intelligent processing layer",
-    version="1.0.0",
-    lifespan=lifespan
+    title="Cappy Backend API",
+    description="Backend API with Intelligence Layer",
+    version="1.0.0"
 )
 
-# CORS middleware
+# CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.ALLOWED_ORIGINS,
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Custom middleware
-app.add_middleware(TokenCounterMiddleware)
-app.add_middleware(RateLimiterMiddleware)
+# Initialize intelligence layer
+orchestrator = None
 
-# Include routers
-app.include_router(auth.router, prefix="/api/auth", tags=["authentication"])
-app.include_router(chat.router, prefix="/api/chat", tags=["chat"])
-app.include_router(users.router, prefix="/api/users", tags=["users"])
-app.include_router(conversations.router, prefix="/api/conversations", tags=["conversations"])
-app.include_router(files.router, prefix="/api/files", tags=["files"])
 
+@app.on_event("startup")
+async def startup():
+    """Initialize on startup"""
+    global orchestrator
+    orchestrator = IntelligenceOrchestrator()
+    print("✅ Backend started with Intelligence Layer")
+
+
+@app.on_event("shutdown")
+async def shutdown():
+    """Cleanup on shutdown"""
+    if orchestrator:
+        await orchestrator.shutdown()
+
+
+# Request/Response Models
+class QueryRequest(BaseModel):
+    query: str = Field(..., min_length=1, max_length=2000)
+    user_id: str
+    conversation_history: Optional[List[Dict[str, Any]]] = None
+    max_tokens: Optional[int] = Field(None, ge=100, le=2000)
+
+
+class QueryResponse(BaseModel):
+    response: str
+    intent: str
+    entities: List[Dict[str, Any]]
+    sources: List[Dict[str, Any]]
+    tokens_used: int
+    confidence: float
+    processing_time: float
+    metadata: Dict[str, Any]
+
+
+# Routes
 @app.get("/")
 async def root():
+    """Root endpoint"""
     return {
-        "message": "Cappy Intelligence Layer API",
-        "version": "1.0.0",
-        "status": "running"
+        "service": "Cappy Backend",
+        "status": "operational",
+        "version": "1.0.0"
     }
 
+
 @app.get("/health")
-async def health_check():
-    return {
-        "status": "healthy",
-        "services": {
-            "api": "running",
-            "database": "connected",
-            "redis": "connected",
-            "qdrant": "connected",
-            "neo4j": "connected"
-        }
-    }
+async def health():
+    """Health check"""
+    return {"status": "healthy"}
+
+
+@app.post("/api/query", response_model=QueryResponse)
+async def process_query(request: QueryRequest):
+    """
+    Process query through intelligence layer
+    """
+    try:
+        result = await orchestrator.process_query(
+            query=request.query,
+            user_id=request.user_id,
+            conversation_history=request.conversation_history,
+            max_tokens=request.max_tokens
+        )
+
+        return QueryResponse(
+            response=result.response,
+            intent=result.intent,
+            entities=result.entities,
+            sources=result.sources,
+            tokens_used=result.tokens_used,
+            confidence=result.confidence,
+            processing_time=result.processing_time,
+            metadata=result.metadata
+        )
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/stats")
+async def get_stats():
+    """Get intelligence layer statistics"""
+    try:
+        stats = await orchestrator.get_statistics()
+        return stats
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(
-        "main:app",
-        host="0.0.0.0",
-        port=int(os.getenv("PORT", 8000)),
-        reload=True
-    )
+    uvicorn.run(app, host="0.0.0.0", port=8000)
