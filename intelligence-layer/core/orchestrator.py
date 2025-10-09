@@ -105,16 +105,9 @@ class IntelligenceOrchestrator:
         self.feature_engineer = FeatureEngineer()
         self.model_registry = ModelRegistry("models/registry.json")
 
-        # Initialize Neural Enhancement Layer v2 (ACTIVE NEURAL PROCESSING)
-        try:
-            self.neural_enhancer = NeuralEnhancer(self.config)
-            self.neural_active = True
-            print("   🧠 Neural Enhancement Layer v2: ACTIVE")
-        except Exception as e:
-            print(f"⚠️ Neural enhancer initialization failed: {e}")
-            self.neural_enhancer = None
-            self.neural_active = False
-            print("   🧠 Neural Enhancement Layer v2: DISABLED (using fallback)")
+        # Lazy-load embedding engine for neural enhancer (will be set in _ensure_models_loaded)
+        self.neural_enhancer = None
+        self.neural_active = False
 
         # Initialize query pipeline
         try:
@@ -146,9 +139,22 @@ class IntelligenceOrchestrator:
                     self.embedding_model_name,
                     self.embedding_device
                 )
+                print("✅ Embedding engine loaded")
             except Exception as e:
                 print(f"❌ Failed to load embedding engine: {e}")
                 raise Exception(f"Embedding engine initialization failed: {e}")
+
+        # Initialize Neural Enhancement Layer v2 with embedding engine
+        if self.neural_enhancer is None:
+            try:
+                self.neural_enhancer = NeuralEnhancer(self.config, self.embedding_engine)
+                self.neural_active = True
+                print("   🧠 Neural Enhancement Layer v2: ACTIVE (with real embeddings)")
+            except Exception as e:
+                print(f"⚠️ Neural enhancer initialization failed: {e}")
+                self.neural_enhancer = None
+                self.neural_active = False
+                print("   🧠 Neural Enhancement Layer v2: DISABLED (using fallback)")
 
     async def process_query(
         self,

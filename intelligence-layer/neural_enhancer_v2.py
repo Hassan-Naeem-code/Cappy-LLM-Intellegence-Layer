@@ -35,18 +35,22 @@ class NeuralEnhancer:
     This replaces the stub implementation with real neural processing.
     """
 
-    def __init__(self, config: Dict[str, Any]):
+    def __init__(self, config: Dict[str, Any], embedding_engine=None):
         """
         Initialize all neural components.
 
         Args:
             config: Configuration dictionary containing neural architecture settings
+            embedding_engine: Embedding engine for generating real text embeddings
         """
         self.config = config
+        self.embedding_engine = embedding_engine
         self.device = self._setup_device()
 
         print(f"🧠 Initializing Neural Enhancement Layer v2...")
         print(f"   Device: {self.device}")
+        if embedding_engine:
+            print(f"   ✅ Embedding engine connected")
 
         try:
             # Component 1: Multi-Modal Fusion
@@ -143,8 +147,8 @@ class NeuralEnhancer:
         """
         try:
             with torch.no_grad():  # Inference mode
-                # Step 1: Extract text features
-                text_features = self._extract_text_features(query)
+                # Step 1: Extract text features (using real embeddings)
+                text_features = await self._extract_text_features(query)
 
                 # Step 2: Get embeddings
                 embeddings = self._get_embeddings(retrieved_context)
@@ -226,12 +230,9 @@ class NeuralEnhancer:
             logger.warning(f"Neural enhancement failed, using fallback: {e}")
             return self._fallback_enhancement(query, context, retrieved_context)
 
-    def _extract_text_features(self, query: str) -> torch.Tensor:
+    async def _extract_text_features(self, query: str) -> torch.Tensor:
         """
-        Extract text features from query string.
-
-        Simple approach: Use character-level and word-level statistics,
-        then project to 384-dimensional space.
+        Extract REAL text features using embedding engine.
 
         Args:
             query: Input query string
@@ -239,27 +240,55 @@ class NeuralEnhancer:
         Returns:
             Text features tensor (1, 384)
         """
-        # Simple feature extraction (in production, use proper tokenizer)
+        # Use real embedding engine if available
+        if self.embedding_engine:
+            try:
+                # Generate real embeddings using sentence-transformers
+                embedding = await self.embedding_engine.encode_queries(query)
+
+                # Handle tensor conversion and shape
+                if not isinstance(embedding, torch.Tensor):
+                    embedding = torch.tensor(embedding, dtype=torch.float32)
+
+                # Ensure proper shape (batch_size=1, embedding_dim=384)
+                if embedding.dim() == 1:
+                    embedding = embedding.unsqueeze(0)
+                elif embedding.dim() == 2 and embedding.size(0) > 1:
+                    # Take first embedding if batch
+                    embedding = embedding[0:1]
+
+                # Ensure correct embedding dimension (384)
+                if embedding.size(-1) != 384:
+                    if embedding.size(-1) < 384:
+                        # Pad to 384
+                        padding = torch.zeros(embedding.size(0), 384 - embedding.size(-1))
+                        embedding = torch.cat([embedding, padding], dim=-1)
+                    else:
+                        # Truncate to 384
+                        embedding = embedding[:, :384]
+
+                # Move to correct device
+                return embedding.to(self.device)
+
+            except Exception as e:
+                logger.warning(f"Embedding generation failed, using fallback: {e}")
+
+        # Fallback: Use hash-based features if embedding engine unavailable
         words = query.lower().split()
+        feature_vec = np.zeros(384)
 
         # Statistical features
         features = [
-            len(query),                           # Character count
-            len(words),                           # Word count
-            np.mean([len(w) for w in words]) if words else 0,  # Avg word length
-            query.count('?'),                     # Question marks
-            query.count('!'),                     # Exclamation marks
-            sum(1 for c in query if c.isupper()), # Uppercase count
+            len(query), len(words),
+            np.mean([len(w) for w in words]) if words else 0,
+            query.count('?'), query.count('!'),
+            sum(1 for c in query if c.isupper()),
         ]
-
-        # Pad/truncate to 384 dimensions with random projection
-        # In production, use proper embeddings
-        feature_vec = np.zeros(384)
         feature_vec[:len(features)] = features
 
-        # Add some hash-based features for word content
-        for i, word in enumerate(words[:50]):  # Use first 50 words
-            idx = (hash(word) % 378) + 6  # Offset by 6 for basic features
+        # Add hash-based features for word content
+        for i, word in enumerate(words[:50]):
+            idx = (hash(word) % 378) + 6
             feature_vec[idx] += 1
 
         return torch.tensor(feature_vec, dtype=torch.float32, device=self.device).unsqueeze(0)
