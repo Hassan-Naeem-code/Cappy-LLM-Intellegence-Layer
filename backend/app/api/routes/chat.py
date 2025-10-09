@@ -3,12 +3,11 @@ from pydantic import BaseModel
 from typing import List, Optional, Dict, Any
 import asyncio
 import logging
+import uuid
 from datetime import datetime
 
 from app.core.database import get_db, get_redis
-from app.models.database import User, Conversation, Message
 from app.services.intelligence_service import IntelligenceService
-from app.core.auth import get_current_user
 from app.schemas.chat import SendMessageRequest, SendMessageResponse, MessageResponse
 
 router = APIRouter()
@@ -44,69 +43,24 @@ class ConnectionManager:
 
 manager = ConnectionManager()
 
-@router.post("/send", response_model=SendMessageResponse)
+@router.post("/message", response_model=SendMessageResponse)
 async def send_message(
     request: SendMessageRequest,
-    current_user: User = Depends(get_current_user),
     db = Depends(get_db)
 ):
     """
     Send a message to Cappy and get an intelligent response
     """
     try:
-        # Check token limits
-        if current_user.daily_tokens_used >= 1000:  # Free plan limit
-            raise HTTPException(
-                status_code=429,
-                detail="Daily token limit exceeded. Upgrade to premium for more tokens."
-            )
-        
-        # Get or create conversation
-        conversation = None
-        if request.conversation_id:
-            conversation = db.query(Conversation).filter(
-                Conversation.id == request.conversation_id,
-                Conversation.user_id == current_user.id
-            ).first()
-        
-        if not conversation:
-            conversation = Conversation(
-                user_id=current_user.id,
-                title=request.message[:50] + "..." if len(request.message) > 50 else request.message
-            )
-            db.add(conversation)
-            db.commit()
-            db.refresh(conversation)
-        
-        # Save user message
-        user_message = Message(
-            conversation_id=conversation.id,
-            role="user",
-            content=request.message,
-            token_count=len(request.message.split())  # Simplified token counting
-        )
-        db.add(user_message)
-        
-        # Get conversation history
-        conversation_history = db.query(Message).filter(
-            Message.conversation_id == conversation.id
-        ).order_by(Message.timestamp.asc()).all()
-        
-        history_dict = [
-            {
-                "role": msg.role,
-                "content": msg.content,
-                "timestamp": msg.timestamp.isoformat()
-            }
-            for msg in conversation_history
-        ]
+        # Generate conversation ID if not provided
+        conversation_id = request.conversation_id or str(uuid.uuid4())
         
         # Process with intelligence layer
         intelligence_result = await intelligence_service.process_query(
             query=request.message,
-            user_id=current_user.id,
-            conversation_history=history_dict,
-            attached_files=request.attachments
+            user_id="demo_user",  # Simplified for now
+            conversation_history=[],  # Simplified for now
+            attached_files=request.attachments or []
         )
         
         # Extract response and metadata
@@ -114,45 +68,24 @@ async def send_message(
         tokens_used = intelligence_result.get("response", {}).get("tokens_used", 0)
         metadata = intelligence_result.get("metadata", {})
         
-        # Save assistant message
-        assistant_message = Message(
-            conversation_id=conversation.id,
-            role="assistant",
-            content=response_content,
-            token_count=tokens_used,
-            metadata=metadata
-        )
-        db.add(assistant_message)
-        
-        # Update user token usage
-        current_user.daily_tokens_used += user_message.token_count + tokens_used
-        
-        # Update conversation stats
-        conversation.total_tokens += user_message.token_count + tokens_used
-        conversation.message_count += 2
-        conversation.updated_at = datetime.utcnow()
-        
-        db.commit()
-        
-        # Prepare response
+        # Create message response
         message_response = MessageResponse(
-            id=assistant_message.id,
+            id=str(uuid.uuid4()),
             role="assistant",
             content=response_content,
-            timestamp=assistant_message.timestamp,
+            timestamp=datetime.utcnow(),
             tokens=tokens_used,
             metadata=metadata
         )
         
         return SendMessageResponse(
             message=message_response,
-            tokensUsed=user_message.token_count + tokens_used,
-            conversationId=conversation.id
+            tokensUsed=tokens_used,
+            conversationId=conversation_id
         )
         
     except Exception as e:
         logger.error(f"Error processing message: {e}")
-        db.rollback()
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.websocket("/ws/{user_id}")

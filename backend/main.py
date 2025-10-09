@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 import os
 from dotenv import load_dotenv
 
-from app.api.routes import chat, auth, users, conversations, files
+from app.api.routes import chat_simple as chat, auth, users, conversations, files
 from app.core.config import settings
 from app.core.database import init_db
 from app.middleware.token_counter import TokenCounterMiddleware

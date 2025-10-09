@@ -290,6 +290,17 @@ class IntelligenceService:
         else:
             return {"primary_intent": "general", "confidence": 0.6}
     
+    async def health_check(self) -> Dict[str, Any]:
+        """
+        Check health of intelligence service
+        """
+        return {
+            "status": "healthy" if self.intelligence_layer else "fallback",
+            "intelligence_layer_available": self.intelligence_layer is not None,
+            "service_mode": "full" if self.intelligence_layer else "fallback",
+            "timestamp": datetime.utcnow().isoformat()
+        }
+    
     def get_service_status(self) -> Dict[str, Any]:
         """
         Get status of intelligence service components

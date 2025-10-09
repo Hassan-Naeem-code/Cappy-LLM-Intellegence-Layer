@@ -4,14 +4,13 @@ Cappy is a sophisticated personal LLM with an intelligence layer that enhances t
 
 ## 🚀 Features
 
-- **Claude-like Interface**: Clean, modern chat interface built with Next.js
+- **Modern Chat Interface**: Clean, intuitive chat interface built with Next.js
 - **Intelligence Layer**: Advanced ML/DL processing for enhanced responses
 - **RAG Implementation**: Retrieval Augmented Generation for contextual responses
 - **Multi-modal Support**: Text, images, and document processing
-- **Token Management**: Daily 1000 token limit per user
 - **Graph Knowledge**: Neo4j for complex relationship modeling
 - **Vector Search**: Qdrant for semantic similarity and retrieval
-- **Real-time Chat**: WebSocket support for live conversations
+- **Real-time Chat**: Direct access to AI capabilities
 
 ## 🏗️ Architecture
 
@@ -36,7 +35,7 @@ Cappy is a sophisticated personal LLM with an intelligence layer that enhances t
 - **FastAPI**: High-performance Python API
 - **Pydantic**: Data validation and serialization
 - **WebSockets**: Real-time communication
-- **JWT**: Authentication and authorization
+- **Ollama**: Local LLM integration
 
 ### Intelligence Layer
 - **PyTorch**: Deep learning framework
@@ -105,8 +104,8 @@ python -m intelligence_layer.main
 
 ### Backend (`/backend`)
 - RESTful API with FastAPI
-- User authentication and session management
-- Token counting and rate limiting
+- AI model integration with Ollama
+- Intelligence layer processing
 - File processing and storage
 
 ### Intelligence Layer (`/intelligence-layer`)
@@ -122,28 +121,20 @@ python -m intelligence_layer.main
 3. **Context Retrieval**: RAG system retrieves relevant context
 4. **Intelligence Processing**: ML/DL layer enhances understanding
 5. **Response Generation**: Optimized response is generated
-6. **Token Tracking**: Usage is tracked against daily limits
-
-## 🔒 Token Management
-
-- Each user gets 1000 tokens per day
-- Tokens reset at midnight UTC
-- Both input and output tokens are counted
-- Premium features for token expansion (future)
+6. **AI Response**: Enhanced response delivered to user
 
 ## 🛡️ Security
 
-- JWT-based authentication
-- Rate limiting on all endpoints
 - Input sanitization and validation
 - CORS configuration for production
+- Rate limiting on endpoints
 
 ## 📊 Monitoring
 
-- Real-time token usage tracking
 - Performance metrics collection
 - Error logging and monitoring
-- User analytics dashboard
+- Response time tracking
+- System health monitoring
 
 ## 🚀 Deployment
 

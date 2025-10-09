@@ -41,3 +41,14 @@ class ChatInsightsResponse(BaseModel):
     sentiment_progression: List[float]
     complexity_score: float
     user_engagement: float
+
+class Conversation(BaseModel):
+    id: str
+    title: str
+    created_at: str
+    updated_at: str
+    message_count: int
+    last_message: Optional[str] = None
+
+class ConversationCreate(BaseModel):
+    title: Optional[str] = None
