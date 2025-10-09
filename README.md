@@ -97,59 +97,334 @@ Cappy is a state-of-the-art AI system featuring a comprehensive intelligence lay
 
 ## 🚀 Quick Start
 
-### Prerequisites
-- Node.js 18+
-- Python 3.9+
-- Docker & Docker Compose
-- Neo4j
-- Qdrant
+### 📋 Prerequisites
 
-### Installation
+Before starting, make sure you have:
+- **Docker Desktop** (required) - [Download here](https://www.docker.com/products/docker-desktop)
+- **Node.js 18+** (required) - [Download here](https://nodejs.org/)
+- **Git** (required)
+- Python 3.9+ (optional - for advanced features)
 
-1. **Clone the repository**
+### 🎯 Option 1: Super Quick Setup (5 minutes - Recommended)
+
 ```bash
+# 1. Clone the repository
 git clone https://github.com/Hassan-Naeem-code/LLM-Intellegence-Layer.git
 cd LLM-Intellegence-Layer
+
+# 2. Auto-setup everything
+chmod +x setup.sh
+./setup.sh
+
+# 3. Start the chat interface
+cd frontend
+npm run dev
 ```
 
-2. **Start databases with Docker**
+**🎉 Done!** Visit http://localhost:3001 to start chatting with Cappy!
+
+### 🎯 Option 2: Manual Setup (If you prefer step-by-step)
+
 ```bash
+# 1. Clone and start services
+git clone https://github.com/Hassan-Naeem-code/LLM-Intellegence-Layer.git
+cd LLM-Intellegence-Layer
 docker-compose up -d
-```
-This starts Qdrant (vector DB), Neo4j (graph DB), Redis, and PostgreSQL.
 
-3. **Setup Intelligence Layer (Core)**
-```bash
-cd intelligence-layer
-pip install -r requirements.txt
-```
+# 2. Wait 30 seconds for services to initialize
+curl http://localhost:8001/health
 
-4. **Setup Backend**
-```bash
-cd backend
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn main:app --host 0.0.0.0 --port 8000
-```
-
-5. **Setup Frontend**
-```bash
+# 3. Setup and start frontend
 cd frontend
 npm install
 npm run dev
 ```
 
-6. **Optional: Install Advanced ML Dependencies**
-```bash
-# For LoRA/QLoRA fine-tuning
-pip install peft bitsandbytes
+**✅ Success Check:** If you can visit http://localhost:3001 and chat with the AI, you're all set!
 
-# For enhanced NLP processing
-python -m spacy download en_core_web_sm
+### 🎯 Option 3: Advanced Setup (Full Intelligence Layer - 15 minutes)
+
+For developers who want the complete ML/AI features with neural networks, knowledge graphs, and continuous learning:
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/Hassan-Naeem-code/LLM-Intellegence-Layer.git
+cd LLM-Intellegence-Layer
+
+# 2. Fix NumPy compatibility issues first
+pip install "numpy<2.0" --force-reinstall
+pip install "scikit-learn>=1.3.0" --force-reinstall
+
+# 3. Setup Intelligence Layer
+cd intelligence-layer
+pip install -r requirements.txt
+cd ..
+
+# 4. Setup Backend
+cd backend
+python -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+pip install -r requirements.txt
+cd ..
+
+# 5. Start databases
+docker-compose up -d
+
+# 6. Start full backend (in new terminal)
+cd backend
+source venv/bin/activate
+uvicorn main:app --host 0.0.0.0 --port 8001 --reload
+
+# 7. Start frontend (in another terminal)
+cd frontend
+npm install
+npm run dev
 ```
 
-## 📁 Project Structure
+## 🎛️ What Gets Started
+
+When you run the setup, you get a complete AI system:
+
+| Service | Port | Purpose |
+|---------|------|---------|
+| **Chat API** | 8001 | Backend API with AI processing |
+| **Chat Interface** | 3001 | Modern Next.js chat UI |
+| **Ollama LLM** | 11434 | Local AI language model |
+| **Qdrant** | 6333 | Vector database for semantic search |
+| **Neo4j** | 7474 | Knowledge graph database |
+| **Redis** | 6379 | Caching and session storage |
+| **PostgreSQL** | 5432 | User data and conversations |
+| **Grafana** | 3000 | System monitoring dashboard |
+| **Prometheus** | 9091 | Metrics collection |
+
+## 🧪 Testing Your Setup
+
+### Quick Health Check
+```bash
+# Test the API
+curl http://localhost:8001/health
+
+# Should return: {"status":"healthy",...}
+```
+
+### Chat Test
+```bash
+# Test chat functionality
+curl -X POST http://localhost:8001/query \
+  -H "Content-Type: application/json" \
+  -d '{"query": "Hello, how are you?", "user_id": "test-user"}'
+```
+
+### Frontend Test
+1. Go to http://localhost:3001
+2. Type a message in the chat
+3. You should get an AI response
+
+## 🚨 Common Issues & Quick Fixes
+
+### Issue: "Docker command not found"
+```bash
+# Install Docker Desktop first
+# Download from: https://www.docker.com/products/docker-desktop
+```
+
+### Issue: "Port already in use"
+```bash
+# Check what's using the ports
+lsof -i :8001  # API port
+lsof -i :3001  # Frontend port
+
+# Or restart everything
+docker-compose down && docker-compose up -d
+```
+
+### Issue: "API returns error" or "Frontend can't connect"
+```bash
+# Check API logs
+docker-compose logs cappy-api
+
+# Restart the API
+docker-compose restart cappy-api
+
+# Test API health
+curl http://localhost:8001/health
+```
+
+### Issue: "NumPy version conflicts" (Advanced setup only)
+```bash
+# Fix NumPy compatibility
+pip install "numpy<2.0" --force-reinstall
+pip install "scikit-learn>=1.3.0" --force-reinstall
+```
+
+## 🔧 Configuration
+
+### Environment Variables
+
+The system works out of the box, but you can customize it by creating a `.env` file:
+
+```bash
+# Copy the template
+cp .env.example .env
+
+# Edit configuration
+# API Configuration
+OLLAMA_BASE_URL=http://localhost:11434
+OLLAMA_MODEL=llama3.2:3b
+
+# Database URLs  
+QDRANT_HOST=localhost
+NEO4J_URI=bolt://localhost:7687
+REDIS_HOST=localhost
+
+# Intelligence Layer Settings
+EMBEDDING_MODEL=all-MiniLM-L6-v2
+DAILY_TOKEN_LIMIT=10000
+```
+
+### Download Different LLM Models
+
+```bash
+# List available models
+docker exec -it cappy-ollama ollama list
+
+# Download a different model
+docker exec -it cappy-ollama ollama pull llama3.2:1b  # Smaller, faster
+docker exec -it cappy-ollama ollama pull llama3.2:7b  # Larger, more capable
+```
+
+## � Architecture Overview
+
+```
+┌─────────────────┐    ┌──────────────────┐    ┌─────────────────────┐
+│   Frontend      │────│   Simple API     │────│   Ollama LLM        │
+│   (Next.js)     │    │   (Python)       │    │   (Local AI)        │
+│   Port: 3001    │    │   Port: 8001     │    │   Port: 11434       │
+└─────────────────┘    └──────────────────┘    └─────────────────────┘
+                              │
+                              │
+        ┌─────────────────────┴─────────────────────┐
+        │                                           │
+┌───────▼────────┐  ┌─────────────┐  ┌─────────────┐
+│ Intelligence   │  │  Vector DB  │  │ Knowledge   │
+│ Layer          │  │  (Qdrant)   │  │ Graph       │
+│ (Advanced ML)  │  │  Port: 6333 │  │ (Neo4j)     │
+└────────────────┘  └─────────────┘  └─────────────┘
+```
+
+## 🎯 Development Workflow
+
+### Frontend Development
+```bash
+cd frontend
+npm run dev
+# Edit files in frontend/app/
+# Hot reload enabled - changes appear instantly
+```
+
+### Backend Development (Simple API)
+```bash
+# API runs in Docker - check logs
+docker-compose logs -f cappy-api
+
+# To modify simple_api.py, edit the file and restart:
+docker-compose restart cappy-api
+```
+
+### Backend Development (Advanced)
+```bash
+cd backend
+source venv/bin/activate
+uvicorn main:app --reload
+# Edit files in backend/ - auto-reloads on changes
+```
+
+### Intelligence Layer Development
+```bash
+cd intelligence-layer
+# Run tests
+python -m pytest tests/
+
+# Test specific components
+python tests/test_neural_real_embeddings.py
+python tests/test_knowledge_graph.py
+```
+
+## 🔄 Switching Between API Versions
+
+### Use Simple API (Default - Recommended)
+- ✅ Already running on port 8001
+- ✅ Works immediately after setup
+- ✅ Good for development and testing
+- ✅ Minimal resource usage
+
+### Use Full Intelligence API (Advanced)
+```bash
+# Stop simple API
+docker-compose stop cappy-api
+
+# Start full backend with intelligence layer
+cd backend
+source venv/bin/activate
+uvicorn main:app --host 0.0.0.0 --port 8001
+```
+
+## 📊 Monitoring & Debugging
+
+### System Health Dashboard
+- **Grafana Dashboard**: http://localhost:3000
+- **Prometheus Metrics**: http://localhost:9091
+- **API Documentation**: http://localhost:8001/docs
+- **Neo4j Browser**: http://localhost:7474
+
+### Debug Commands
+```bash
+# Check all services
+docker-compose ps
+
+# View API logs
+docker-compose logs cappy-api
+
+# View all logs
+docker-compose logs -f
+
+# Restart specific service
+docker-compose restart cappy-api
+
+# Reset everything
+docker-compose down && docker-compose up -d
+```
+
+## 🛑 Stopping Everything
+
+```bash
+# Stop all Docker services
+docker-compose down
+
+# Stop frontend (Ctrl+C in terminal where npm run dev is running)
+# Stop backend (Ctrl+C in terminal where uvicorn is running)
+```
+
+## 🆘 Need Help?
+
+### Quick Troubleshooting
+1. **Check service status**: `docker-compose ps`
+2. **Test API health**: `curl http://localhost:8001/health`
+3. **View logs**: `docker-compose logs cappy-api`
+4. **Restart services**: `docker-compose restart cappy-api`
+5. **Reset everything**: `docker-compose down && docker-compose up -d`
+
+### Success Indicators
+✅ `docker-compose ps` shows all services as "Up"  
+✅ `curl http://localhost:8001/health` returns `{"status":"healthy"}`  
+✅ http://localhost:3001 shows the chat interface  
+✅ You can send a message and get an AI response  
+
+If all these work, Cappy is running perfectly! 🎉
+
+For detailed troubleshooting, see [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+
+## �📁 Project Structure
 
 ### Frontend (`/frontend`)
 - Modern chat interface with Next.js 14

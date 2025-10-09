@@ -1,14 +1,22 @@
 #!/bin/bash
 
-# Cappy Development Setup Script
-# This script sets up the development environment for Cappy
+# Cappy Quick Setup Script
+# This script gets Cappy running in 5 minutes
 
 echo "🚀 Setting up Cappy - Intelligence Layer for LLM"
 echo "================================================"
+echo ""
+echo "🎯 This will get Cappy running with the Simple API (recommended for most users)"
+echo "   For advanced features, see SETUP_GUIDE.md"
+echo ""
 
-# Check if running on macOS
-if [[ "$OSTYPE" != "darwin"* ]]; then
-    echo "⚠️  This script is optimized for macOS. You may need to adjust commands for other systems."
+# Check if running on macOS or Linux
+if [[ "$OSTYPE" == "darwin"* ]]; then
+    echo "✅ Detected macOS"
+elif [[ "$OSTYPE" == "linux-gnu"* ]]; then
+    echo "✅ Detected Linux"
+else
+    echo "⚠️  This script is optimized for macOS/Linux. You may need to adjust commands for other systems."
 fi
 
 # Function to check if command exists
@@ -19,75 +27,43 @@ command_exists() {
 # Check prerequisites
 echo "📋 Checking prerequisites..."
 
-if ! command_exists python3; then
-    echo "❌ Python 3 is not installed. Please install Python 3.9 or higher."
+if ! command_exists docker; then
+    echo "❌ Docker is not installed. Please install Docker Desktop first."
+    echo "   Download from: https://www.docker.com/products/docker-desktop"
     exit 1
 fi
 
 if ! command_exists node; then
-    echo "❌ Node.js is not installed. Please install Node.js 18 or higher."
-    exit 1
-fi
-
-if ! command_exists docker; then
-    echo "❌ Docker is not installed. Please install Docker Desktop."
+    echo "❌ Node.js is not installed. Please install Node.js 18+ first."
+    echo "   Download from: https://nodejs.org/"
     exit 1
 fi
 
 echo "✅ Prerequisites check passed!"
 
-# Create .env file if it doesn't exist
-if [ ! -f .env ]; then
-    echo "📝 Creating .env file from template..."
-    cp .env.example .env
-    echo "✅ .env file created. Please update it with your configuration."
-fi
-
-# Start databases with Docker
-echo "🗄️ Starting databases with Docker..."
+# Start all services with Docker (includes Simple API)
+echo "� Starting all Cappy services..."
 docker-compose up -d
 
-echo "⏳ Waiting for databases to be ready..."
-sleep 10
+echo "⏳ Waiting for services to initialize (30 seconds)..."
+sleep 30
 
-# Setup backend
-echo "🐍 Setting up Python backend..."
-cd backend
-
-# Create virtual environment
-if [ ! -d "venv" ]; then
-    python3 -m venv venv
+# Test if API is working
+echo "🧪 Testing API..."
+if curl -s http://localhost:8001/health > /dev/null; then
+    echo "✅ API is running successfully!"
+else
+    echo "⚠️  API might still be starting up. You can test later with: curl http://localhost:8001/health"
 fi
-
-# Activate virtual environment
-source venv/bin/activate
-
-# Install Python dependencies
-pip install --upgrade pip
-pip install -r requirements.txt
-
-# Download spaCy model
-python -m spacy download en_core_web_sm
-
-echo "✅ Backend setup complete!"
 
 # Setup frontend
 echo "⚛️ Setting up Next.js frontend..."
-cd ../frontend
+cd frontend
 
 # Install Node.js dependencies
 npm install
 
 echo "✅ Frontend setup complete!"
-
-# Setup intelligence layer
-echo "🧠 Setting up Intelligence Layer..."
-cd ../intelligence-layer
-
-# Install Python dependencies for intelligence layer
-pip install -r requirements.txt 2>/dev/null || echo "Intelligence layer requirements will be installed with main backend"
-
-echo "✅ Intelligence Layer setup complete!"
 
 # Go back to root directory
 cd ..
@@ -95,15 +71,23 @@ cd ..
 echo ""
 echo "🎉 Cappy setup complete!"
 echo ""
-echo "📚 Next steps:"
-echo "1. Update the .env file with your API keys and configuration"
-echo "2. Start the backend: cd backend && source venv/bin/activate && uvicorn main:app --reload"
-echo "3. Start the frontend: cd frontend && npm run dev"
-echo "4. Visit http://localhost:3000 to see Cappy in action!"
+echo "� Quick Start:"
+echo "1. Start the frontend: cd frontend && npm run dev"
+echo "2. Visit http://localhost:3001 to chat with Cappy!"
+echo "3. Test the API: curl http://localhost:8001/health"
+echo ""
+echo "🎛️ What's Running:"
+echo "- Chat API: http://localhost:8001"
+echo "- Frontend: http://localhost:3001 (after npm run dev)"
+echo "- Ollama LLM: http://localhost:11434"
+echo "- Monitoring: http://localhost:3000"
 echo ""
 echo "🔧 Useful commands:"
-echo "- View databases: docker-compose ps"
-echo "- Stop databases: docker-compose down"
-echo "- View logs: docker-compose logs -f"
+echo "- View services: docker-compose ps"
+echo "- Stop all services: docker-compose down"
+echo "- View API logs: docker-compose logs -f cappy-api"
+echo "- Restart API: docker-compose restart cappy-api"
 echo ""
-echo "📖 For more information, see the README.md file"
+echo "📖 For advanced setup (Intelligence Layer), see README.md"
+echo ""
+echo "🆘 Having issues? Check README.md or TROUBLESHOOTING.md for help!"
