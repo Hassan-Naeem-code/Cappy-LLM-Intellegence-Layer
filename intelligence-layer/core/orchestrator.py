@@ -19,6 +19,12 @@ from .config import config
 from .processors.token_optimizer import TokenOptimizer
 from .processors.context_processor import ContextProcessor
 
+# Import Neural Enhancement Layer v2 (ACTIVE NEURAL PROCESSING)
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from neural_enhancer_v2 import NeuralEnhancer
+
 # Import retriever (will fail gracefully if Qdrant not available)
 try:
     import sys
@@ -98,6 +104,17 @@ class IntelligenceOrchestrator:
         self.context_processor = ContextProcessor(self.config)
         self.feature_engineer = FeatureEngineer()
         self.model_registry = ModelRegistry("models/registry.json")
+
+        # Initialize Neural Enhancement Layer v2 (ACTIVE NEURAL PROCESSING)
+        try:
+            self.neural_enhancer = NeuralEnhancer(self.config)
+            self.neural_active = True
+            print("   🧠 Neural Enhancement Layer v2: ACTIVE")
+        except Exception as e:
+            print(f"⚠️ Neural enhancer initialization failed: {e}")
+            self.neural_enhancer = None
+            self.neural_active = False
+            print("   🧠 Neural Enhancement Layer v2: DISABLED (using fallback)")
 
         # Initialize query pipeline
         try:
@@ -197,13 +214,24 @@ class IntelligenceOrchestrator:
         """Process query using new pipeline"""
         start_time = time.time()
 
+        # Generate query embedding for pipeline
+        query_embedding = None
+        try:
+            query_embedding = await self.embedding_engine.encode_queries(query)
+            # Ensure it's a tensor (handle single query case)
+            if hasattr(query_embedding, 'dim') and query_embedding.dim() == 2 and query_embedding.size(0) == 1:
+                query_embedding = query_embedding.squeeze(0)
+        except Exception as e:
+            print(f"❌ Pipeline embedding generation failed: {e}")
+
         # Execute pipeline
         pipeline_results = await self.pipeline.execute(
             query=query,
             context={
                 'user_id': user_id,
                 'conversation_history': conversation_history or [],
-                'retrieval_k': self.config['rag']['retrieval_top_k']
+                'retrieval_k': self.config['rag']['retrieval_top_k'],
+                'query_embedding': query_embedding  # Add embedding to context
             },
             components={
                 'retriever': self.retriever,

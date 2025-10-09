@@ -197,11 +197,17 @@ class QueryPipeline:
         documents = []
 
         if retriever:
-            # Retrieve relevant documents
-            documents = await retriever.retrieve(
-                query,
-                top_k=context.get('retrieval_k', 5)
-            )
+            # Get query embedding from context (should be set by orchestrator)
+            query_embedding = context.get('query_embedding')
+            
+            if query_embedding is not None:
+                # Retrieve relevant documents using embedding
+                documents = await retriever.retrieve(
+                    query_embedding=query_embedding,
+                    top_k=context.get('retrieval_k', 5)
+                )
+            else:
+                print("⚠️ No query_embedding found in context, skipping retrieval")
 
         return {
             'documents': documents,
