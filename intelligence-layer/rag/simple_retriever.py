@@ -62,8 +62,12 @@ class SimpleRetriever:
                     )
                 )
                 print(f"✅ Created collection: {self.collection_name}")
+            else:
+                print(f"✅ Collection '{self.collection_name}' already exists")
         except Exception as e:
             print(f"⚠️ Collection check error: {e}")
+            print("💡 Note: System will work without vector search if Qdrant is unavailable")
+            print("💡 To enable vector search, start Qdrant: docker run -p 6333:6333 qdrant/qdrant")
 
     async def retrieve(
         self,
@@ -81,8 +85,17 @@ class SimpleRetriever:
             List of retrieved documents
         """
         try:
+            # Ensure query_embedding is a tensor
+            if isinstance(query_embedding, str):
+                print(f"❌ Invalid query_embedding type: {type(query_embedding)}")
+                return []
+            
             # Convert tensor to list
-            query_vector = query_embedding.cpu().numpy().tolist()
+            if hasattr(query_embedding, 'cpu'):
+                query_vector = query_embedding.cpu().numpy().tolist()
+            else:
+                # Fallback if it's already a numpy array or list
+                query_vector = query_embedding.tolist() if hasattr(query_embedding, 'tolist') else query_embedding
 
             # Search in Qdrant
             loop = asyncio.get_event_loop()
@@ -107,8 +120,13 @@ class SimpleRetriever:
 
             return documents
 
+        except ConnectionError as e:
+            print(f"❌ Qdrant connection failed: {e}")
+            print("💡 Tip: Start Qdrant with: docker run -p 6333:6333 qdrant/qdrant")
+            return []
         except Exception as e:
             print(f"❌ Retrieval error: {e}")
+            print(f"❌ Error type: {type(e)}")
             return []
 
     async def index_documents(

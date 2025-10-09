@@ -204,3 +204,27 @@ monitoring/
 local_config.py
 local_settings.py
 override_config.json
+
+# Temporary documentation (auto-generated)
+*_COMPLETE.md
+IMPLEMENTATION_*.md
+NEXT_STEPS_*.md
+QUICK_REFERENCE*.md
+STATUS_*.md
+PROJECT_STATUS*.md
+
+# Ollama and LLM temporary files
+ollama_cache/
+llm_cache/
+model_cache/
+
+# Intelligence layer temporary data
+pipeline_cache/
+context_cache/
+rag_cache/
+
+# Frontend build artifacts
+.next/
+out/
+.nuxt/
+.vuepress/dist

@@ -51,21 +51,31 @@ class EmbeddingEngine:
         Returns:
             Tensor of embeddings
         """
-        # Run in thread pool to avoid blocking
-        loop = asyncio.get_event_loop()
-        embeddings = await loop.run_in_executor(
-            None,
-            lambda: self.model.encode(
-                texts,
-                batch_size=batch_size,
-                normalize_embeddings=normalize,
-                convert_to_tensor=True,
-                device=self.device,
-                show_progress_bar=show_progress
+        try:
+            # Run in thread pool to avoid blocking
+            loop = asyncio.get_event_loop()
+            embeddings = await loop.run_in_executor(
+                None,
+                lambda: self.model.encode(
+                    texts,
+                    batch_size=batch_size,
+                    normalize_embeddings=normalize,
+                    convert_to_tensor=True,
+                    device=self.device,
+                    show_progress_bar=show_progress
+                )
             )
-        )
 
-        return embeddings
+            # Validate the result is actually a tensor
+            if not isinstance(embeddings, torch.Tensor):
+                print(f"❌ encode() returned {type(embeddings)} instead of tensor")
+                raise ValueError(f"Expected torch.Tensor, got {type(embeddings)}")
+
+            return embeddings
+            
+        except Exception as e:
+            print(f"❌ Embedding encoding failed: {e}")
+            raise
 
     async def encode_queries(
         self,

@@ -62,10 +62,50 @@ databases:
 
 # Processing Pipeline
 pipeline:
+  version: "1.0"
   enable_caching: true
   enable_monitoring: true
   timeout_seconds: 30
   max_retries: 3
+
+  # Query Pipeline Configuration
+  query_pipeline:
+    stages:
+      - name: "query_understanding"
+        enabled: true
+        timeout: 2.0
+        required: true
+        retry_count: 1
+
+      - name: "entity_extraction"
+        enabled: true
+        timeout: 3.0
+        required: false
+        retry_count: 0
+
+      - name: "retrieval"
+        enabled: true
+        timeout: 5.0
+        required: true
+        retry_count: 2
+
+      - name: "context_building"
+        enabled: true
+        timeout: 2.0
+        required: true
+        retry_count: 0
+
+      - name: "response_generation"
+        enabled: true
+        timeout: 10.0
+        required: true
+        retry_count: 1
+
+      - name: "post_processing"
+        enabled: true
+        timeout: 1.0
+        required: false
+        retry_count: 0
 
 # Memory Configuration
 memory:
@@ -73,6 +113,21 @@ memory:
   size: 100
   dimension: 384
   max_episodes: 100
+
+# Neural Architecture Configuration
+neural:
+  d_model: 384  # Match embedding dimension
+  num_heads: 8
+  dropout: 0.1
+  fusion_dim: 512
+  attention:
+    multi_head_enabled: true
+    adaptive_enabled: true
+    num_sources: 3
+  memory_network:
+    enabled: true
+    memory_size: 100
+    num_heads: 4
 
 # Monitoring
 monitoring:

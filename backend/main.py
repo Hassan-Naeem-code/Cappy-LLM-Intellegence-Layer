@@ -7,6 +7,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 import sys
+import uuid
+import time
 from pathlib import Path
 
 # Add intelligence layer to path
@@ -68,6 +70,19 @@ class QueryResponse(BaseModel):
     metadata: Dict[str, Any]
 
 
+# Frontend compatibility models
+class ChatRequest(BaseModel):
+    message: str
+    conversation_id: Optional[str] = None
+
+
+class ChatResponse(BaseModel):
+    message: str
+    conversation_id: str
+    response_time: float
+    intelligence_metadata: Optional[Dict[str, Any]] = None
+
+
 # Routes
 @app.get("/")
 async def root():
@@ -120,6 +135,70 @@ async def get_stats():
         return stats
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+# Frontend compatibility endpoints
+@app.get("/api/chat/conversations")
+async def get_conversations():
+    """Get conversations - frontend compatibility"""
+    return {
+        "conversations": [
+            {
+                "id": "conv_1",
+                "title": "General Discussion",
+                "created_at": "2025-10-09T10:00:00Z",
+                "updated_at": "2025-10-09T10:30:00Z"
+            }
+        ]
+    }
+
+
+@app.post("/api/chat/message")
+async def send_message(request: ChatRequest):
+    """Send message - frontend compatibility endpoint"""
+    import time
+    import uuid
+    
+    start_time = time.time()
+    
+    try:
+        # Generate conversation ID if not provided
+        conversation_id = request.conversation_id or str(uuid.uuid4())
+        
+        # Process through intelligence layer
+        result = await orchestrator.process_query(
+            query=request.message,
+            user_id=f"user_{hash(conversation_id) % 10000}",
+            conversation_history=[],
+            max_tokens=500
+        )
+        
+        response_time = time.time() - start_time
+        
+        return ChatResponse(
+            message=result.response,
+            conversation_id=conversation_id,
+            response_time=response_time,
+            intelligence_metadata={
+                "tokens_used": result.tokens_used,
+                "confidence": result.confidence,
+                "processing_time": result.processing_time,
+                "intent": result.intent,
+                "sources_count": len(result.sources)
+            }
+        )
+        
+    except Exception as e:
+        # Fallback response
+        response_time = time.time() - start_time
+        conversation_id = request.conversation_id or str(uuid.uuid4())
+        
+        return ChatResponse(
+            message=f"I apologize, but I'm experiencing some technical difficulties. However, I understand you're asking: '{request.message}'. Let me help you with a basic response.",
+            conversation_id=conversation_id,
+            response_time=response_time,
+            intelligence_metadata={"error": str(e)}
+        )
 
 
 if __name__ == "__main__":
