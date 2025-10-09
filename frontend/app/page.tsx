@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 
 // API configuration
-const API_BASE_URL = 'http://localhost:8000'
+const API_BASE_URL = 'http://localhost:8001'
 
 // Types
 interface Message {
@@ -27,18 +27,46 @@ export default function HomePage() {
   const [currentConversationId, setCurrentConversationId] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [isConnected, setIsConnected] = useState(false)
+  const [userId] = useState(() => {
+    // Create a persistent user ID for this session
+    if (typeof window !== 'undefined') {
+      let storedUserId = localStorage.getItem('cappy_user_id')
+      if (!storedUserId) {
+        storedUserId = `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`
+        localStorage.setItem('cappy_user_id', storedUserId)
+      }
+      return storedUserId
+    }
+    return `user_${Date.now()}`
+  })
 
   // Check backend connection on mount
   useEffect(() => {
-    checkBackendConnection()
-    loadConversations()
+    // Add a small delay to ensure everything is loaded
+    setTimeout(() => {
+      checkBackendConnection()
+      loadConversations()
+    }, 1000)
+
+    // Check connection every 30 seconds
+    const interval = setInterval(() => {
+      checkBackendConnection()
+    }, 30000)
+
+    return () => clearInterval(interval)
   }, [])
 
   const checkBackendConnection = async () => {
     try {
+      console.log('Checking backend connection to:', `${API_BASE_URL}/health`)
       const response = await fetch(`${API_BASE_URL}/health`)
+      console.log('Backend response status:', response.status, response.ok)
       if (response.ok) {
         setIsConnected(true)
+        console.log('Backend connection successful')
+      } else {
+        console.log('Backend responded but not ok:', response.status)
+        setIsConnected(false)
       }
     } catch (error) {
       console.error('Backend connection failed:', error)
@@ -48,11 +76,9 @@ export default function HomePage() {
 
   const loadConversations = async () => {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/chat/conversations`)
-      if (response.ok) {
-        const data = await response.json()
-        setConversations(data.conversations || [])
-      }
+      // Since the backend doesn't have conversations endpoint yet, we'll skip this for now
+      console.log('Conversations not implemented yet')
+      setConversations([])
     } catch (error) {
       console.error('Failed to load conversations:', error)
     }
@@ -75,14 +101,19 @@ export default function HomePage() {
     setMessage('')
     
     try {
-      const response = await fetch(`${API_BASE_URL}/api/chat/message`, {
+      const response = await fetch(`${API_BASE_URL}/query`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          message: currentMessage,
-          conversation_id: currentConversationId
+          query: currentMessage,
+          user_id: userId,
+          conversation_history: messages.length > 0 ? messages.map(msg => ({
+            role: msg.role,
+            content: msg.content
+          })) : null,
+          max_tokens: 1000
         })
       })
 
@@ -91,14 +122,14 @@ export default function HomePage() {
         const assistantMessage: Message = {
           id: Date.now() + 1,
           role: 'assistant',
-          content: data.message
+          content: data.response || data.message || 'No response received'
         }
         
         setMessages(prev => [...prev, assistantMessage])
         
-        // Update conversation ID if it's new
-        if (!currentConversationId && data.conversation_id) {
-          setCurrentConversationId(data.conversation_id)
+        // Generate a simple conversation ID if needed
+        if (!currentConversationId) {
+          setCurrentConversationId(`chat_${Date.now()}`)
         }
       } else {
         throw new Error('Failed to send message')
@@ -133,23 +164,14 @@ export default function HomePage() {
     })
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/files/upload`, {
-        method: 'POST',
-        body: formData
-      })
-
-      if (response.ok) {
-        const data = await response.json()
-        // Add a system message about file upload
-        const uploadMessage: Message = {
-          id: Date.now(),
-          role: 'assistant',
-          content: `File(s) uploaded successfully! ${data.message || 'Ready for processing.'}`
-        }
-        setMessages(prev => [...prev, uploadMessage])
-      } else {
-        throw new Error('File upload failed')
+      // File upload functionality not implemented in current backend
+      // This is a placeholder for future implementation
+      const uploadMessage: Message = {
+        id: Date.now(),
+        role: 'assistant',
+        content: 'File upload functionality will be available in the next update. For now, you can ask me questions directly!'
       }
+      setMessages(prev => [...prev, uploadMessage])
     } catch (error) {
       console.error('File upload error:', error)
       const errorMessage: Message = {
@@ -185,6 +207,12 @@ export default function HomePage() {
             <span className="text-xs text-gray-500">
               {isConnected ? 'Connected' : 'Disconnected'}
             </span>
+            <button 
+              onClick={checkBackendConnection}
+              className="text-xs text-blue-500 hover:text-blue-700 ml-2"
+            >
+              Retry
+            </button>
           </div>
         </div>
         

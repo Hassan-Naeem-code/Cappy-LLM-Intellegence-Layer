@@ -1,6 +1,56 @@
 version: '3.8'
 
 services:
+  # Main Intelligence Layer API
+  cappy-api:
+    build: .
+    container_name: cappy-api
+    ports:
+      - "8001:8001"  # API port
+      - "9090:9090"  # Metrics port
+    environment:
+      - QDRANT_HOST=qdrant
+      - REDIS_HOST=redis
+      - NEO4J_URI=bolt://neo4j:7687
+      - POSTGRES_HOST=postgres
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - PROMETHEUS_PORT=9090
+      - LOG_LEVEL=INFO
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./models:/app/models
+      - ./checkpoints:/app/checkpoints
+    depends_on:
+      - qdrant
+      - redis
+      - neo4j
+      - postgres
+      - ollama
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - cappy-network
+
+  # Local LLM (Ollama)
+  ollama:
+    image: ollama/ollama:latest
+    container_name: cappy-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+    restart: unless-stopped
+    networks:
+      - cappy-network
+
   # Neo4j Graph Database
   neo4j:
     image: neo4j:5.13-community
@@ -93,6 +143,59 @@ services:
     networks:
       - cappy-network
 
+  # Monitoring - Prometheus
+  prometheus:
+    image: prom/prometheus:v2.47.0
+    container_name: cappy-prometheus
+    ports:
+      - "9091:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=30d'
+      - '--web.enable-lifecycle'
+    restart: unless-stopped
+    networks:
+      - cappy-network
+
+  # Monitoring - Grafana
+  grafana:
+    image: grafana/grafana:10.1.0
+    container_name: cappy-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin123
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - cappy-network
+
+  # Log Aggregation - Loki
+  loki:
+    image: grafana/loki:2.9.0
+    container_name: cappy-loki
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./monitoring/loki.yml:/etc/loki/local-config.yaml
+      - loki_data:/loki
+    command: -config.file=/etc/loki/local-config.yaml
+    restart: unless-stopped
+    networks:
+      - cappy-network
+
 networks:
   cappy-network:
     driver: bridge
@@ -106,3 +209,7 @@ volumes:
   postgres_data:
   elasticsearch_data:
   minio_data:
+  ollama_data:
+  prometheus_data:
+  grafana_data:
+  loki_data:

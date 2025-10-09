@@ -1,0 +1,164 @@
+# Namespace for Cappy Intelligence Layer
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cappy-intelligence
+  labels:
+    name: cappy-intelligence
+---
+# ConfigMap for application configuration
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cappy-config
+  namespace: cappy-intelligence
+data:
+  QDRANT_HOST: "qdrant-service"
+  REDIS_HOST: "redis-service"
+  NEO4J_URI: "bolt://neo4j-service:7687"
+  POSTGRES_HOST: "postgres-service"
+  OLLAMA_BASE_URL: "http://ollama-service:11434"
+  PROMETHEUS_PORT: "9090"
+  LOG_LEVEL: "INFO"
+  API_HOST: "0.0.0.0"
+  API_PORT: "8001"
+---
+# Secret for sensitive configuration
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cappy-secrets
+  namespace: cappy-intelligence
+type: Opaque
+stringData:
+  NEO4J_PASSWORD: "cappypassword"
+  POSTGRES_PASSWORD: "cappy_password"
+  REDIS_PASSWORD: ""
+---
+# Deployment for Cappy Intelligence Layer API
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cappy-api
+  namespace: cappy-intelligence
+  labels:
+    app: cappy-api
+    version: v2.0.0
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: cappy-api
+  template:
+    metadata:
+      labels:
+        app: cappy-api
+        version: v2.0.0
+    spec:
+      containers:
+      - name: cappy-api
+        image: cappy-intelligence:latest
+        ports:
+        - containerPort: 8001
+          name: http
+        - containerPort: 9090
+          name: metrics
+        envFrom:
+        - configMapRef:
+            name: cappy-config
+        - secretRef:
+            name: cappy-secrets
+        resources:
+          requests:
+            memory: "2Gi"
+            cpu: "1000m"
+          limits:
+            memory: "4Gi"
+            cpu: "2000m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8001
+          initialDelaySeconds: 60
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8001
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        volumeMounts:
+        - name: data-volume
+          mountPath: /app/data
+        - name: logs-volume
+          mountPath: /app/logs
+        - name: models-volume
+          mountPath: /app/models
+        - name: checkpoints-volume
+          mountPath: /app/checkpoints
+      volumes:
+      - name: data-volume
+        persistentVolumeClaim:
+          claimName: cappy-data-pvc
+      - name: logs-volume
+        persistentVolumeClaim:
+          claimName: cappy-logs-pvc
+      - name: models-volume
+        persistentVolumeClaim:
+          claimName: cappy-models-pvc
+      - name: checkpoints-volume
+        persistentVolumeClaim:
+          claimName: cappy-checkpoints-pvc
+---
+# Service for Cappy API
+apiVersion: v1
+kind: Service
+metadata:
+  name: cappy-api-service
+  namespace: cappy-intelligence
+  labels:
+    app: cappy-api
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8001
+    targetPort: 8001
+    protocol: TCP
+    name: http
+  - port: 9090
+    targetPort: 9090
+    protocol: TCP
+    name: metrics
+  selector:
+    app: cappy-api
+---
+# HorizontalPodAutoscaler for auto-scaling
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: cappy-api-hpa
+  namespace: cappy-intelligence
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: cappy-api
+  minReplicas: 3
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80

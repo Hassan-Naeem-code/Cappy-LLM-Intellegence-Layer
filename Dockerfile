@@ -1,0 +1,54 @@
+# Cappy Intelligence Layer - Production Dockerfile
+FROM python:3.11-slim
+
+# Set working directory
+WORKDIR /app
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    curl \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements first for better caching
+COPY requirements.txt .
+
+# Install Python dependencies
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Install additional production dependencies
+RUN pip install --no-cache-dir \
+    gunicorn==21.2.0 \
+    prometheus-client==0.17.1 \
+    opentelemetry-api==1.20.0 \
+    opentelemetry-sdk==1.20.0 \
+    opentelemetry-instrumentation-fastapi==0.41b0 \
+    opentelemetry-exporter-prometheus==1.12.0rc1
+
+# Copy only necessary application files
+COPY simple_api.py .
+COPY .env .
+
+# Create non-root user for security
+RUN useradd --create-home --shell /bin/bash cappy
+RUN chown -R cappy:cappy /app
+USER cappy
+
+# Create necessary directories
+RUN mkdir -p /app/data /app/logs
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=30s --start-period=60s --retries=3 \
+    CMD curl -f http://localhost:8001/health || exit 1
+
+# Expose ports
+EXPOSE 8001 9090
+
+# Set environment variables
+ENV PYTHONUNBUFFERED=1
+ENV LOG_LEVEL=INFO
+
+# Start command
+WORKDIR /app
+CMD ["python", "simple_api.py"]
