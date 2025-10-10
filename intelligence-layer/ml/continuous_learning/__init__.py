@@ -9,9 +9,9 @@ from .feedback_collector import FeedbackCollector, FeedbackEntry, FeedbackType
 from .online_learner import OnlineLearner, create_online_learner
 
 __all__ = [
-    'FeedbackCollector',
-    'FeedbackEntry',
-    'FeedbackType',
-    'OnlineLearner',
-    'create_online_learner'
+    "FeedbackCollector",
+    "FeedbackEntry",
+    "FeedbackType",
+    "OnlineLearner",
+    "create_online_learner",
 ]

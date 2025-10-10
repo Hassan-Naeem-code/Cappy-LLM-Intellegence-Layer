@@ -4,9 +4,9 @@ Model registry for managing ML models
 
 import json
 import os
-from typing import Dict, Any, Optional, List
 from datetime import datetime
 from pathlib import Path
+from typing import Any, Dict, List, Optional
 
 
 class ModelRegistry:
@@ -32,13 +32,13 @@ class ModelRegistry:
     def _load_registry(self) -> Dict[str, Any]:
         """Load registry from file"""
         if self.registry_path.exists():
-            with open(self.registry_path, 'r') as f:
+            with open(self.registry_path, "r") as f:
                 return json.load(f)
         return {}
 
     def _save_registry(self):
         """Save registry to file"""
-        with open(self.registry_path, 'w') as f:
+        with open(self.registry_path, "w") as f:
             json.dump(self.registry, f, indent=2)
 
     def register_model(
@@ -47,7 +47,7 @@ class ModelRegistry:
         model_type: str,
         version: str,
         model_path: str,
-        metadata: Dict[str, Any] = None
+        metadata: Dict[str, Any] = None,
     ) -> str:
         """
         Register a new model.
@@ -65,13 +65,13 @@ class ModelRegistry:
         model_id = f"{model_name}_{version}"
 
         self.registry[model_id] = {
-            'name': model_name,
-            'type': model_type,
-            'version': version,
-            'path': model_path,
-            'metadata': metadata or {},
-            'registered_at': datetime.utcnow().isoformat(),
-            'status': 'active'
+            "name": model_name,
+            "type": model_type,
+            "version": version,
+            "path": model_path,
+            "metadata": metadata or {},
+            "registered_at": datetime.utcnow().isoformat(),
+            "status": "active",
         }
 
         self._save_registry()
@@ -84,9 +84,7 @@ class ModelRegistry:
         return self.registry.get(model_id)
 
     def list_models(
-        self,
-        model_type: Optional[str] = None,
-        status: str = 'active'
+        self, model_type: Optional[str] = None, status: str = "active"
     ) -> List[Dict[str, Any]]:
         """
         List registered models.
@@ -101,30 +99,27 @@ class ModelRegistry:
         models = []
 
         for model_id, info in self.registry.items():
-            if status and info.get('status') != status:
+            if status and info.get("status") != status:
                 continue
-            if model_type and info.get('type') != model_type:
+            if model_type and info.get("type") != model_type:
                 continue
 
-            models.append({
-                'model_id': model_id,
-                **info
-            })
+            models.append({"model_id": model_id, **info})
 
         return models
 
     def update_model_status(self, model_id: str, status: str):
         """Update model status"""
         if model_id in self.registry:
-            self.registry[model_id]['status'] = status
+            self.registry[model_id]["status"] = status
             self._save_registry()
 
     def get_latest_version(self, model_name: str) -> Optional[str]:
         """Get the latest version of a model"""
         versions = [
-            (model_id, info['version'])
+            (model_id, info["version"])
             for model_id, info in self.registry.items()
-            if info['name'] == model_name and info['status'] == 'active'
+            if info["name"] == model_name and info["status"] == "active"
         ]
 
         if not versions:

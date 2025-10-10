@@ -9,8 +9,8 @@ from pathlib import Path
 # Add parent directory to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from core.orchestrator import IntelligenceOrchestrator
 from core.config import load_config
+from core.orchestrator import IntelligenceOrchestrator
 
 
 async def test_full_pipeline():
@@ -28,17 +28,14 @@ async def test_full_pipeline():
     test_queries = [
         "What is machine learning?",
         "Explain deep learning",
-        "How do neural networks work?"
+        "How do neural networks work?",
     ]
 
     print("2️⃣ Processing test queries...\n")
     for i, query in enumerate(test_queries, 1):
         print(f"Query {i}: {query}")
 
-        result = await orch.process_query(
-            query=query,
-            user_id="test_user"
-        )
+        result = await orch.process_query(query=query, user_id="test_user")
 
         print(f"  Response: {result.response[:100]}...")
         print(f"  Tokens: {result.tokens_used}")

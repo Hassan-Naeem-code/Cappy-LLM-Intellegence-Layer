@@ -3,11 +3,12 @@ Configuration management for intelligence layer
 """
 
 import os
-import yaml
 from pathlib import Path
-from typing import Dict, Any, Optional
-from pydantic_settings import BaseSettings
+from typing import Any, Dict, Optional
+
+import yaml
 from pydantic import Field
+from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
@@ -33,13 +34,14 @@ class Settings(BaseSettings):
 
     # Model settings
     embedding_model: str = Field(
-        default="sentence-transformers/all-MiniLM-L6-v2",
-        env="EMBEDDING_MODEL"
+        default="sentence-transformers/all-MiniLM-L6-v2", env="EMBEDDING_MODEL"
     )
     device: str = Field(default="cuda", env="DEVICE")
 
     # Ollama settings
-    ollama_base_url: str = Field(default="http://localhost:11434", env="OLLAMA_BASE_URL")
+    ollama_base_url: str = Field(
+        default="http://localhost:11434", env="OLLAMA_BASE_URL"
+    )
     ollama_model: str = Field(default="llama3.2:3b", env="OLLAMA_MODEL")
 
     # API settings
@@ -69,25 +71,25 @@ def load_config() -> Dict[str, Any]:
     # Load YAML config
     config_path = Path(__file__).parent.parent / "config" / "settings.yaml"
 
-    with open(config_path, 'r') as f:
+    with open(config_path, "r") as f:
         yaml_config = yaml.safe_load(f)
 
     # Merge with environment variables
-    yaml_config['databases']['qdrant']['host'] = settings.qdrant_host
-    yaml_config['databases']['qdrant']['port'] = settings.qdrant_port
-    yaml_config['databases']['redis']['host'] = settings.redis_host
-    yaml_config['databases']['redis']['port'] = settings.redis_port
-    yaml_config['databases']['neo4j']['uri'] = settings.neo4j_uri
-    yaml_config['databases']['neo4j']['user'] = settings.neo4j_user
-    yaml_config['databases']['neo4j']['password'] = settings.neo4j_password
-    yaml_config['databases']['postgresql']['host'] = settings.postgres_host
-    yaml_config['databases']['postgresql']['port'] = settings.postgres_port
-    yaml_config['databases']['postgresql']['database'] = settings.postgres_db
-    yaml_config['databases']['postgresql']['user'] = settings.postgres_user
-    yaml_config['databases']['postgresql']['password'] = settings.postgres_password
+    yaml_config["databases"]["qdrant"]["host"] = settings.qdrant_host
+    yaml_config["databases"]["qdrant"]["port"] = settings.qdrant_port
+    yaml_config["databases"]["redis"]["host"] = settings.redis_host
+    yaml_config["databases"]["redis"]["port"] = settings.redis_port
+    yaml_config["databases"]["neo4j"]["uri"] = settings.neo4j_uri
+    yaml_config["databases"]["neo4j"]["user"] = settings.neo4j_user
+    yaml_config["databases"]["neo4j"]["password"] = settings.neo4j_password
+    yaml_config["databases"]["postgresql"]["host"] = settings.postgres_host
+    yaml_config["databases"]["postgresql"]["port"] = settings.postgres_port
+    yaml_config["databases"]["postgresql"]["database"] = settings.postgres_db
+    yaml_config["databases"]["postgresql"]["user"] = settings.postgres_user
+    yaml_config["databases"]["postgresql"]["password"] = settings.postgres_password
 
-    yaml_config['models']['embedding']['name'] = settings.embedding_model
-    yaml_config['models']['embedding']['device'] = settings.device
+    yaml_config["models"]["embedding"]["name"] = settings.embedding_model
+    yaml_config["models"]["embedding"]["device"] = settings.device
 
     return yaml_config
 

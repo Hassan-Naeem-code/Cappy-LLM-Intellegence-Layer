@@ -8,9 +8,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from core.orchestrator import IntelligenceOrchestrator
 from core.config import load_config
-
+from core.orchestrator import IntelligenceOrchestrator
 
 # Sample documents about ML/AI
 SAMPLE_DOCUMENTS = [
@@ -23,7 +22,7 @@ SAMPLE_DOCUMENTS = [
     "Natural language processing (NLP) is a branch of AI that helps computers understand and process human language.",
     "Computer vision enables computers to derive meaningful information from digital images and videos.",
     "Transfer learning is a technique where a model trained on one task is reused as the starting point for a model on a different task.",
-    "Transformer models have revolutionized NLP with their attention mechanisms and parallel processing capabilities."
+    "Transformer models have revolutionized NLP with their attention mechanisms and parallel processing capabilities.",
 ]
 
 
@@ -52,12 +51,12 @@ async def index_documents():
 
     # Index documents
     print("2️⃣ Uploading to Qdrant...")
-    metadata = [{'topic': 'ml_basics', 'index': i} for i in range(len(SAMPLE_DOCUMENTS))]
+    metadata = [
+        {"topic": "ml_basics", "index": i} for i in range(len(SAMPLE_DOCUMENTS))
+    ]
 
     await orch.retriever.index_documents(
-        documents=SAMPLE_DOCUMENTS,
-        embeddings=embeddings,
-        metadata=metadata
+        documents=SAMPLE_DOCUMENTS, embeddings=embeddings, metadata=metadata
     )
 
     # Verify

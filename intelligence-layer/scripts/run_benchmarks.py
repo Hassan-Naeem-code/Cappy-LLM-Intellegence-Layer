@@ -12,8 +12,8 @@ from pathlib import Path
 # Add parent directory to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from ml.evaluation.metrics import IntelligenceMetrics
 from core.config import config
+from ml.evaluation.metrics import IntelligenceMetrics
 
 print("=" * 70)
 print("CAPPY INTELLIGENCE LAYER - BENCHMARK SUITE")
@@ -46,7 +46,9 @@ async def benchmark_token_optimization():
         latency = time.time() - start
 
         processing_times.append(latency)
-        print(f"   Test {i}: {len(text)} chars → {tokens} tokens ({latency*1000:.2f}ms)")
+        print(
+            f"   Test {i}: {len(text)} chars → {tokens} tokens ({latency*1000:.2f}ms)"
+        )
 
     latency_metrics = metrics.calculate_latency_metrics(processing_times)
     print(f"\n   Mean latency: {latency_metrics['mean_latency']*1000:.2f}ms")
@@ -69,26 +71,36 @@ async def benchmark_context_processing():
     # Test cases with varying complexity
     test_cases = [
         {
-            'name': 'Simple',
-            'docs': [{'content': 'Test doc', 'score': 0.9, 'metadata': {}}],
-            'history': [],
-            'entities': []
+            "name": "Simple",
+            "docs": [{"content": "Test doc", "score": 0.9, "metadata": {}}],
+            "history": [],
+            "entities": [],
         },
         {
-            'name': 'Medium',
-            'docs': [{'content': f'Document {i}', 'score': 0.9-i*0.1, 'metadata': {}} for i in range(5)],
-            'history': [
-                {'role': 'user', 'content': 'Hello'},
-                {'role': 'assistant', 'content': 'Hi!'}
+            "name": "Medium",
+            "docs": [
+                {"content": f"Document {i}", "score": 0.9 - i * 0.1, "metadata": {}}
+                for i in range(5)
             ],
-            'entities': [{'text': 'AI', 'type': 'TECH'}]
+            "history": [
+                {"role": "user", "content": "Hello"},
+                {"role": "assistant", "content": "Hi!"},
+            ],
+            "entities": [{"text": "AI", "type": "TECH"}],
         },
         {
-            'name': 'Complex',
-            'docs': [{'content': f'Document {i}' * 10, 'score': 0.9-i*0.05, 'metadata': {}} for i in range(10)],
-            'history': [{'role': 'user', 'content': f'Message {i}'} for i in range(5)],
-            'entities': [{'text': f'Entity{i}', 'type': 'TYPE'} for i in range(10)]
-        }
+            "name": "Complex",
+            "docs": [
+                {
+                    "content": f"Document {i}" * 10,
+                    "score": 0.9 - i * 0.05,
+                    "metadata": {},
+                }
+                for i in range(10)
+            ],
+            "history": [{"role": "user", "content": f"Message {i}"} for i in range(5)],
+            "entities": [{"text": f"Entity{i}", "type": "TYPE"} for i in range(10)],
+        },
     ]
 
     processing_times = []
@@ -97,14 +109,16 @@ async def benchmark_context_processing():
         start = time.time()
         context = await processor.build_context(
             query="Test query",
-            retrieved_docs=test['docs'],
-            conversation_history=test['history'],
-            entities=test['entities']
+            retrieved_docs=test["docs"],
+            conversation_history=test["history"],
+            entities=test["entities"],
         )
         latency = time.time() - start
 
         processing_times.append(latency)
-        print(f"   {test['name']:10s}: {len(context.text)} chars, {len(context.sources)} sources ({latency*1000:.2f}ms)")
+        print(
+            f"   {test['name']:10s}: {len(context.text)} chars, {len(context.sources)} sources ({latency*1000:.2f}ms)"
+        )
 
     latency_metrics = metrics.calculate_latency_metrics(processing_times)
     print(f"\n   Mean latency: {latency_metrics['mean_latency']*1000:.2f}ms")
@@ -118,8 +132,8 @@ async def benchmark_feature_engineering():
     print("3. Feature Engineering Benchmark")
     print("-" * 70)
 
-    from ml.feature_engineering import FeatureEngineer
     import numpy as np
+    from ml.feature_engineering import FeatureEngineer
 
     engineer = FeatureEngineer()
     metrics = IntelligenceMetrics()
@@ -128,7 +142,7 @@ async def benchmark_feature_engineering():
     test_texts = [
         "Simple test",
         "This is a more complex test with multiple sentences. It has questions? And exclamations!",
-        ("This is a very long document. " * 50)
+        ("This is a very long document. " * 50),
     ]
 
     processing_times = []
@@ -146,7 +160,9 @@ async def benchmark_feature_engineering():
         latency = time.time() - start
         processing_times.append(latency)
 
-        print(f"   Test {i}: {len(text_features)} features, vector shape {vector.shape} ({latency*1000:.2f}ms)")
+        print(
+            f"   Test {i}: {len(text_features)} features, vector shape {vector.shape} ({latency*1000:.2f}ms)"
+        )
 
     latency_metrics = metrics.calculate_latency_metrics(processing_times)
     print(f"\n   Mean latency: {latency_metrics['mean_latency']*1000:.2f}ms")
@@ -186,7 +202,7 @@ def generate_benchmark_report(results):
             continue
 
         print(f"{benchmark_name}:")
-        if 'mean_latency' in metrics:
+        if "mean_latency" in metrics:
             print(f"  Mean latency:    {metrics['mean_latency']*1000:.2f}ms")
             print(f"  Median latency:  {metrics['median_latency']*1000:.2f}ms")
             print(f"  P95 latency:     {metrics['p95_latency']*1000:.2f}ms")
@@ -203,22 +219,22 @@ async def run_all_benchmarks():
     results = {}
 
     try:
-        results['Token Optimization'] = await benchmark_token_optimization()
+        results["Token Optimization"] = await benchmark_token_optimization()
     except Exception as e:
         print(f"   ❌ Token optimization benchmark failed: {e}\n")
 
     try:
-        results['Context Processing'] = await benchmark_context_processing()
+        results["Context Processing"] = await benchmark_context_processing()
     except Exception as e:
         print(f"   ❌ Context processing benchmark failed: {e}\n")
 
     try:
-        results['Feature Engineering'] = await benchmark_feature_engineering()
+        results["Feature Engineering"] = await benchmark_feature_engineering()
     except Exception as e:
         print(f"   ❌ Feature engineering benchmark failed: {e}\n")
 
     try:
-        results['Pipeline'] = await benchmark_pipeline()
+        results["Pipeline"] = await benchmark_pipeline()
     except Exception as e:
         print(f"   ❌ Pipeline benchmark failed: {e}\n")
 

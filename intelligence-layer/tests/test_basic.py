@@ -2,8 +2,9 @@
 Basic tests for intelligence layer
 """
 
-import pytest
 import asyncio
+
+import pytest
 from core.orchestrator import IntelligenceOrchestrator
 
 
@@ -27,8 +28,7 @@ async def test_orchestrator_initialization():
 async def test_basic_query_processing(orchestrator):
     """Test basic query processing"""
     result = await orchestrator.process_query(
-        query="What is machine learning?",
-        user_id="test_user"
+        query="What is machine learning?", user_id="test_user"
     )
 
     assert result is not None
@@ -61,8 +61,8 @@ async def test_statistics():
 
     stats = await orch.get_statistics()
 
-    assert stats['total_queries'] == 1
-    assert stats['total_tokens_used'] > 0
+    assert stats["total_queries"] == 1
+    assert stats["total_tokens_used"] > 0
 
     await orch.shutdown()
 

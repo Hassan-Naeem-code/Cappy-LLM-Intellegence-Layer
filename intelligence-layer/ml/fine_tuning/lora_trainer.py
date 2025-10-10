@@ -15,25 +15,22 @@ Author: Cappy Intelligence Layer
 Version: 1.0
 """
 
+import json
+import logging
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple, Union
+
 import torch
 import torch.nn as nn
-from torch.utils.data import Dataset, DataLoader
-from typing import Dict, Any, List, Optional, Tuple, Union
-from pathlib import Path
-import logging
-from datetime import datetime
-import json
-from dataclasses import dataclass
+from torch.utils.data import DataLoader, Dataset
 
 # LoRA/PEFT imports
 try:
-    from peft import (
-        LoraConfig,
-        get_peft_model,
-        TaskType,
-        PeftModel,
-        prepare_model_for_kbit_training
-    )
+    from peft import (LoraConfig, PeftModel, TaskType, get_peft_model,
+                      prepare_model_for_kbit_training)
+
     PEFT_AVAILABLE = True
 except ImportError:
     PEFT_AVAILABLE = False
@@ -41,12 +38,15 @@ except ImportError:
 
 # Quantization imports
 try:
-    from transformers import BitsAndBytesConfig
     import bitsandbytes as bnb
+    from transformers import BitsAndBytesConfig
+
     QUANTIZATION_AVAILABLE = True
 except ImportError:
     QUANTIZATION_AVAILABLE = False
-    logging.warning("bitsandbytes not available. Install with: pip install bitsandbytes")
+    logging.warning(
+        "bitsandbytes not available. Install with: pip install bitsandbytes"
+    )
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +54,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class LoRAConfig:
     """Configuration for LoRA training"""
+
     r: int = 8  # LoRA rank
     lora_alpha: int = 32  # LoRA scaling factor
     lora_dropout: float = 0.1
@@ -66,6 +67,7 @@ class LoRAConfig:
 @dataclass
 class TrainingConfig:
     """Training hyperparameters"""
+
     learning_rate: float = 2e-4
     batch_size: int = 4
     gradient_accumulation_steps: int = 4
@@ -82,10 +84,7 @@ class ConversationDataset(Dataset):
     """Dataset for conversation fine-tuning"""
 
     def __init__(
-        self,
-        conversations: List[Dict[str, Any]],
-        tokenizer,
-        max_length: int = 512
+        self, conversations: List[Dict[str, Any]], tokenizer, max_length: int = 512
     ):
         """
         Initialize conversation dataset.
@@ -99,7 +98,9 @@ class ConversationDataset(Dataset):
         self.tokenizer = tokenizer
         self.max_length = max_length
 
-        logger.info(f"ConversationDataset initialized with {len(conversations)} conversations")
+        logger.info(
+            f"ConversationDataset initialized with {len(conversations)} conversations"
+        )
 
     def __len__(self) -> int:
         return len(self.conversations)
@@ -112,7 +113,7 @@ class ConversationDataset(Dataset):
             Dict with input_ids, attention_mask, labels
         """
         conversation = self.conversations[idx]
-        messages = conversation.get('messages', [])
+        messages = conversation.get("messages", [])
 
         # Format conversation as text
         text = self._format_conversation(messages)
@@ -122,20 +123,20 @@ class ConversationDataset(Dataset):
             text,
             truncation=True,
             max_length=self.max_length,
-            padding='max_length',
-            return_tensors='pt'
+            padding="max_length",
+            return_tensors="pt",
         )
 
         # Create labels (same as input_ids for causal LM)
-        labels = encoding['input_ids'].clone()
+        labels = encoding["input_ids"].clone()
 
         # Mask padding tokens in labels
         labels[labels == self.tokenizer.pad_token_id] = -100
 
         return {
-            'input_ids': encoding['input_ids'].squeeze(0),
-            'attention_mask': encoding['attention_mask'].squeeze(0),
-            'labels': labels.squeeze(0)
+            "input_ids": encoding["input_ids"].squeeze(0),
+            "attention_mask": encoding["attention_mask"].squeeze(0),
+            "labels": labels.squeeze(0),
         }
 
     def _format_conversation(self, messages: List[Dict[str, str]]) -> str:
@@ -151,14 +152,14 @@ class ConversationDataset(Dataset):
         formatted = []
 
         for msg in messages:
-            role = msg.get('role', 'user')
-            content = msg.get('content', '')
+            role = msg.get("role", "user")
+            content = msg.get("content", "")
 
-            if role == 'system':
+            if role == "system":
                 formatted.append(f"System: {content}")
-            elif role == 'user':
+            elif role == "user":
                 formatted.append(f"User: {content}")
-            elif role == 'assistant':
+            elif role == "assistant":
                 formatted.append(f"Assistant: {content}")
 
         return "\n".join(formatted)
@@ -172,7 +173,7 @@ class LoRATrainer:
         lora_config: Optional[LoRAConfig] = None,
         training_config: Optional[TrainingConfig] = None,
         output_dir: str = "lora_models",
-        device: str = "cpu"
+        device: str = "cpu",
     ):
         """
         Initialize LoRA trainer.
@@ -195,16 +196,14 @@ class LoRATrainer:
         # Training tracking
         self.train_losses = []
         self.val_losses = []
-        self.best_val_loss = float('inf')
+        self.best_val_loss = float("inf")
 
         logger.info(f"LoRATrainer initialized on {self.device}")
-        logger.info(f"LoRA config: r={self.lora_config.r}, alpha={self.lora_config.lora_alpha}")
+        logger.info(
+            f"LoRA config: r={self.lora_config.r}, alpha={self.lora_config.lora_alpha}"
+        )
 
-    def prepare_model(
-        self,
-        base_model: nn.Module,
-        tokenizer = None
-    ) -> nn.Module:
+    def prepare_model(self, base_model: nn.Module, tokenizer=None) -> nn.Module:
         """
         Prepare model with LoRA adapters.
 
@@ -231,7 +230,7 @@ class LoRATrainer:
             lora_dropout=self.lora_config.lora_dropout,
             target_modules=target_modules,
             bias=self.lora_config.bias,
-            inference_mode=self.lora_config.inference_mode
+            inference_mode=self.lora_config.inference_mode,
         )
 
         # Add LoRA adapters
@@ -252,7 +251,7 @@ class LoRATrainer:
         model: nn.Module,
         train_dataset: Dataset,
         val_dataset: Optional[Dataset] = None,
-        tokenizer = None
+        tokenizer=None,
     ) -> Dict[str, List[float]]:
         """
         Train model with LoRA.
@@ -276,7 +275,7 @@ class LoRATrainer:
             train_dataset,
             batch_size=self.training_config.batch_size,
             shuffle=True,
-            num_workers=0  # Avoid multiprocessing issues
+            num_workers=0,  # Avoid multiprocessing issues
         )
 
         # Optimizer
@@ -285,7 +284,9 @@ class LoRATrainer:
         # Learning rate scheduler
         num_training_steps = len(train_loader) * self.training_config.num_epochs
         num_warmup_steps = int(num_training_steps * self.training_config.warmup_ratio)
-        scheduler = self._create_scheduler(optimizer, num_warmup_steps, num_training_steps)
+        scheduler = self._create_scheduler(
+            optimizer, num_warmup_steps, num_training_steps
+        )
 
         # Training loop
         global_step = 0
@@ -306,11 +307,12 @@ class LoRATrainer:
                 loss = loss / self.training_config.gradient_accumulation_steps
                 loss.backward()
 
-                if (batch_idx + 1) % self.training_config.gradient_accumulation_steps == 0:
+                if (
+                    batch_idx + 1
+                ) % self.training_config.gradient_accumulation_steps == 0:
                     # Gradient clipping
                     torch.nn.utils.clip_grad_norm_(
-                        model.parameters(),
-                        self.training_config.max_grad_norm
+                        model.parameters(), self.training_config.max_grad_norm
                     )
 
                     # Optimizer step
@@ -319,7 +321,9 @@ class LoRATrainer:
                     optimizer.zero_grad()
                     global_step += 1
 
-                epoch_loss += loss.item() * self.training_config.gradient_accumulation_steps
+                epoch_loss += (
+                    loss.item() * self.training_config.gradient_accumulation_steps
+                )
                 num_batches += 1
 
                 # Log progress
@@ -358,16 +362,9 @@ class LoRATrainer:
 
         logger.info("Training complete!")
 
-        return {
-            'train_losses': self.train_losses,
-            'val_losses': self.val_losses
-        }
+        return {"train_losses": self.train_losses, "val_losses": self.val_losses}
 
-    def _validate(
-        self,
-        model: nn.Module,
-        val_dataset: Dataset
-    ) -> float:
+    def _validate(self, model: nn.Module, val_dataset: Dataset) -> float:
         """
         Run validation.
 
@@ -381,9 +378,7 @@ class LoRATrainer:
         model.eval()
 
         val_loader = DataLoader(
-            val_dataset,
-            batch_size=self.training_config.batch_size,
-            shuffle=False
+            val_dataset, batch_size=self.training_config.batch_size, shuffle=False
         )
 
         total_loss = 0.0
@@ -405,14 +400,14 @@ class LoRATrainer:
             return torch.optim.AdamW(
                 model.parameters(),
                 lr=self.training_config.learning_rate,
-                weight_decay=self.training_config.weight_decay
+                weight_decay=self.training_config.weight_decay,
             )
         else:
             # Default to AdamW
             return torch.optim.AdamW(
                 model.parameters(),
                 lr=self.training_config.learning_rate,
-                weight_decay=self.training_config.weight_decay
+                weight_decay=self.training_config.weight_decay,
             )
 
     def _create_scheduler(self, optimizer, num_warmup_steps, num_training_steps):
@@ -424,18 +419,13 @@ class LoRATrainer:
                 return float(current_step) / float(max(1, num_warmup_steps))
             return max(
                 0.0,
-                float(num_training_steps - current_step) /
-                float(max(1, num_training_steps - num_warmup_steps))
+                float(num_training_steps - current_step)
+                / float(max(1, num_training_steps - num_warmup_steps)),
             )
 
         return LambdaLR(optimizer, lr_lambda)
 
-    def _save_model(
-        self,
-        model: nn.Module,
-        tokenizer,
-        name: str
-    ):
+    def _save_model(self, model: nn.Module, tokenizer, name: str):
         """
         Save model checkpoint.
 
@@ -456,28 +446,30 @@ class LoRATrainer:
 
         # Save training config
         config_path = save_path / "training_config.json"
-        with open(config_path, 'w') as f:
-            json.dump({
-                'lora_config': {
-                    'r': self.lora_config.r,
-                    'lora_alpha': self.lora_config.lora_alpha,
-                    'lora_dropout': self.lora_config.lora_dropout,
+        with open(config_path, "w") as f:
+            json.dump(
+                {
+                    "lora_config": {
+                        "r": self.lora_config.r,
+                        "lora_alpha": self.lora_config.lora_alpha,
+                        "lora_dropout": self.lora_config.lora_dropout,
+                    },
+                    "training_config": {
+                        "learning_rate": self.training_config.learning_rate,
+                        "batch_size": self.training_config.batch_size,
+                        "num_epochs": self.training_config.num_epochs,
+                    },
+                    "timestamp": datetime.now().isoformat(),
                 },
-                'training_config': {
-                    'learning_rate': self.training_config.learning_rate,
-                    'batch_size': self.training_config.batch_size,
-                    'num_epochs': self.training_config.num_epochs,
-                },
-                'timestamp': datetime.now().isoformat()
-            }, f, indent=2)
+                f,
+                indent=2,
+            )
 
         logger.info(f"Model saved to {save_path}")
 
     def _count_parameters(self, model: nn.Module) -> Tuple[int, int]:
         """Count trainable and total parameters"""
-        trainable_params = sum(
-            p.numel() for p in model.parameters() if p.requires_grad
-        )
+        trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
         all_params = sum(p.numel() for p in model.parameters())
         return trainable_params, all_params
 
@@ -490,7 +482,7 @@ class QLoRATrainer(LoRATrainer):
         lora_config: Optional[LoRAConfig] = None,
         training_config: Optional[TrainingConfig] = None,
         output_dir: str = "qlora_models",
-        device: str = "cuda"
+        device: str = "cuda",
     ):
         """
         Initialize QLoRA trainer.
@@ -511,10 +503,7 @@ class QLoRATrainer(LoRATrainer):
 
         logger.info("QLoRATrainer initialized with 4-bit quantization")
 
-    def prepare_model_for_quantization(
-        self,
-        base_model: nn.Module
-    ) -> nn.Module:
+    def prepare_model_for_quantization(self, base_model: nn.Module) -> nn.Module:
         """
         Prepare model for 4-bit quantization.
 
@@ -531,11 +520,7 @@ class QLoRATrainer(LoRATrainer):
 
         return model
 
-    def load_quantized_model(
-        self,
-        model_name: str,
-        device_map: str = "auto"
-    ):
+    def load_quantized_model(self, model_name: str, device_map: str = "auto"):
         """
         Load model with 4-bit quantization.
 
@@ -553,7 +538,7 @@ class QLoRATrainer(LoRATrainer):
             load_in_4bit=True,
             bnb_4bit_use_double_quant=True,
             bnb_4bit_quant_type="nf4",
-            bnb_4bit_compute_dtype=torch.bfloat16
+            bnb_4bit_compute_dtype=torch.bfloat16,
         )
 
         # Load model with quantization
@@ -561,7 +546,7 @@ class QLoRATrainer(LoRATrainer):
             model_name,
             quantization_config=bnb_config,
             device_map=device_map,
-            trust_remote_code=True
+            trust_remote_code=True,
         )
 
         logger.info(f"Loaded {model_name} with 4-bit quantization")
@@ -574,7 +559,7 @@ def create_lora_trainer(
     lora_config: Optional[Dict[str, Any]] = None,
     training_config: Optional[Dict[str, Any]] = None,
     output_dir: str = "lora_models",
-    device: str = "cpu"
+    device: str = "cpu",
 ) -> Union[LoRATrainer, QLoRATrainer]:
     """
     Factory function to create LoRA or QLoRA trainer.

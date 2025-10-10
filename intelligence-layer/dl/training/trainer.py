@@ -11,16 +11,17 @@ Author: Cappy Intelligence Layer
 Version: 1.0
 """
 
+import json
+import logging
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+import numpy as np
 import torch
 import torch.nn as nn
 import torch.optim as optim
-from torch.utils.data import Dataset, DataLoader
-import numpy as np
-from typing import Dict, Any, List, Optional, Tuple
-from pathlib import Path
-import logging
-from datetime import datetime
-import json
+from torch.utils.data import DataLoader, Dataset
 
 logger = logging.getLogger(__name__)
 
@@ -28,8 +29,13 @@ logger = logging.getLogger(__name__)
 class QueryDataset(Dataset):
     """Dataset for training neural components"""
 
-    def __init__(self, queries: List[str], embeddings: List[torch.Tensor],
-                 metadata: List[Dict[str, Any]], labels: Optional[List[float]] = None):
+    def __init__(
+        self,
+        queries: List[str],
+        embeddings: List[torch.Tensor],
+        metadata: List[Dict[str, Any]],
+        labels: Optional[List[float]] = None,
+    ):
         """
         Initialize dataset.
 
@@ -49,17 +55,17 @@ class QueryDataset(Dataset):
 
     def __getitem__(self, idx: int) -> Dict[str, Any]:
         return {
-            'query': self.queries[idx],
-            'embedding': self.embeddings[idx],
-            'metadata': self.metadata[idx],
-            'label': self.labels[idx]
+            "query": self.queries[idx],
+            "embedding": self.embeddings[idx],
+            "metadata": self.metadata[idx],
+            "label": self.labels[idx],
         }
 
 
 class NeuralTrainer:
     """Training pipeline for neural components"""
 
-    def __init__(self, config: Dict[str, Any], device: str = 'cpu'):
+    def __init__(self, config: Dict[str, Any], device: str = "cpu"):
         """
         Initialize trainer.
 
@@ -69,14 +75,14 @@ class NeuralTrainer:
         """
         self.config = config
         self.device = torch.device(device)
-        self.checkpoint_dir = Path(config.get('checkpoint_dir', 'checkpoints'))
+        self.checkpoint_dir = Path(config.get("checkpoint_dir", "checkpoints"))
         self.checkpoint_dir.mkdir(parents=True, exist_ok=True)
 
         # Training hyperparameters
-        self.learning_rate = config.get('learning_rate', 1e-4)
-        self.batch_size = config.get('batch_size', 32)
-        self.num_epochs = config.get('num_epochs', 10)
-        self.gradient_clip = config.get('gradient_clip', 1.0)
+        self.learning_rate = config.get("learning_rate", 1e-4)
+        self.batch_size = config.get("batch_size", 32)
+        self.num_epochs = config.get("num_epochs", 10)
+        self.gradient_clip = config.get("gradient_clip", 1.0)
 
         # Initialize tracking
         self.train_losses = []
@@ -88,7 +94,7 @@ class NeuralTrainer:
         self,
         fusion_network: nn.Module,
         train_dataset: QueryDataset,
-        val_dataset: Optional[QueryDataset] = None
+        val_dataset: Optional[QueryDataset] = None,
     ) -> Dict[str, List[float]]:
         """
         Fine-tune multi-modal fusion network.
@@ -108,9 +114,7 @@ class NeuralTrainer:
 
         # Optimizer
         optimizer = optim.AdamW(
-            fusion_network.parameters(),
-            lr=self.learning_rate,
-            weight_decay=0.01
+            fusion_network.parameters(), lr=self.learning_rate, weight_decay=0.01
         )
 
         # Loss function: MSE for reconstruction
@@ -118,14 +122,12 @@ class NeuralTrainer:
 
         # Learning rate scheduler
         scheduler = optim.lr_scheduler.ReduceLROnPlateau(
-            optimizer, mode='min', factor=0.5, patience=2
+            optimizer, mode="min", factor=0.5, patience=2
         )
 
         # DataLoader
         train_loader = DataLoader(
-            train_dataset,
-            batch_size=self.batch_size,
-            shuffle=True
+            train_dataset, batch_size=self.batch_size, shuffle=True
         )
 
         train_losses = []
@@ -137,8 +139,8 @@ class NeuralTrainer:
 
             for batch in train_loader:
                 # Get batch data
-                embeddings = batch['embedding'].to(self.device)
-                labels = batch['label'].to(self.device)
+                embeddings = batch["embedding"].to(self.device)
+                labels = batch["label"].to(self.device)
 
                 # Forward pass
                 # Create dummy text and metadata for fusion
@@ -187,19 +189,13 @@ class NeuralTrainer:
             # Save checkpoint
             if (epoch + 1) % 5 == 0:
                 self._save_checkpoint(
-                    fusion_network, optimizer, epoch,
-                    'fusion_network', avg_loss
+                    fusion_network, optimizer, epoch, "fusion_network", avg_loss
                 )
 
-        return {
-            'train_losses': train_losses,
-            'val_losses': val_losses
-        }
+        return {"train_losses": train_losses, "val_losses": val_losses}
 
     def train_memory_network(
-        self,
-        memory_network: nn.Module,
-        conversation_history: List[Dict[str, Any]]
+        self, memory_network: nn.Module, conversation_history: List[Dict[str, Any]]
     ) -> Dict[str, Any]:
         """
         Train memory network from conversation history.
@@ -219,7 +215,7 @@ class NeuralTrainer:
         # Optimizer
         optimizer = optim.Adam(
             memory_network.parameters(),
-            lr=self.learning_rate * 0.1  # Lower LR for memory
+            lr=self.learning_rate * 0.1,  # Lower LR for memory
         )
 
         # Convert conversation history to training sequences
@@ -264,12 +260,10 @@ class NeuralTrainer:
                     f"Memory Loss: {avg_loss:.4f}"
                 )
 
-        return {'train_losses': train_losses}
+        return {"train_losses": train_losses}
 
     def train_adaptive_attention(
-        self,
-        attention_module: nn.Module,
-        train_dataset: QueryDataset
+        self, attention_module: nn.Module, train_dataset: QueryDataset
     ) -> Dict[str, List[float]]:
         """
         Train adaptive attention to learn source balancing.
@@ -289,7 +283,9 @@ class NeuralTrainer:
         optimizer = optim.Adam(attention_module.parameters(), lr=self.learning_rate)
         criterion = nn.MSELoss()
 
-        train_loader = DataLoader(train_dataset, batch_size=self.batch_size, shuffle=True)
+        train_loader = DataLoader(
+            train_dataset, batch_size=self.batch_size, shuffle=True
+        )
         train_losses = []
 
         for epoch in range(self.num_epochs):
@@ -297,7 +293,7 @@ class NeuralTrainer:
             num_batches = 0
 
             for batch in train_loader:
-                embeddings = batch['embedding'].to(self.device)
+                embeddings = batch["embedding"].to(self.device)
 
                 # Create multi-source inputs
                 # Pad embeddings to 512 for attention
@@ -319,7 +315,9 @@ class NeuralTrainer:
                 # Backward
                 optimizer.zero_grad()
                 loss.backward()
-                torch.nn.utils.clip_grad_norm_(attention_module.parameters(), self.gradient_clip)
+                torch.nn.utils.clip_grad_norm_(
+                    attention_module.parameters(), self.gradient_clip
+                )
                 optimizer.step()
 
                 epoch_loss += loss.item()
@@ -328,14 +326,14 @@ class NeuralTrainer:
             avg_loss = epoch_loss / num_batches
             train_losses.append(avg_loss)
 
-            logger.info(f"Epoch {epoch+1}/{self.num_epochs} - Attention Loss: {avg_loss:.4f}")
+            logger.info(
+                f"Epoch {epoch+1}/{self.num_epochs} - Attention Loss: {avg_loss:.4f}"
+            )
 
-        return {'train_losses': train_losses}
+        return {"train_losses": train_losses}
 
     def evaluate(
-        self,
-        model: nn.Module,
-        test_dataset: QueryDataset
+        self, model: nn.Module, test_dataset: QueryDataset
     ) -> Dict[str, float]:
         """
         Evaluate neural components on test set.
@@ -352,13 +350,15 @@ class NeuralTrainer:
         model = model.to(self.device)
         model.eval()
 
-        test_loader = DataLoader(test_dataset, batch_size=self.batch_size, shuffle=False)
+        test_loader = DataLoader(
+            test_dataset, batch_size=self.batch_size, shuffle=False
+        )
         total_loss = 0.0
         num_batches = 0
 
         with torch.no_grad():
             for batch in test_loader:
-                embeddings = batch['embedding'].to(self.device)
+                embeddings = batch["embedding"].to(self.device)
 
                 # Forward pass (depends on model type)
                 # This is a simplified evaluation
@@ -370,20 +370,14 @@ class NeuralTrainer:
 
         avg_loss = total_loss / num_batches if num_batches > 0 else 0.0
 
-        metrics = {
-            'test_loss': avg_loss,
-            'num_samples': len(test_dataset)
-        }
+        metrics = {"test_loss": avg_loss, "num_samples": len(test_dataset)}
 
         logger.info(f"Evaluation - Test Loss: {avg_loss:.4f}")
 
         return metrics
 
     def _validate(
-        self,
-        model: nn.Module,
-        val_dataset: QueryDataset,
-        criterion: nn.Module
+        self, model: nn.Module, val_dataset: QueryDataset, criterion: nn.Module
     ) -> float:
         """
         Run validation step.
@@ -404,7 +398,7 @@ class NeuralTrainer:
 
         with torch.no_grad():
             for batch in val_loader:
-                embeddings = batch['embedding'].to(self.device)
+                embeddings = batch["embedding"].to(self.device)
 
                 # Forward (simplified)
                 text_features = embeddings
@@ -421,8 +415,7 @@ class NeuralTrainer:
         return total_loss / num_batches if num_batches > 0 else 0.0
 
     def _prepare_memory_sequences(
-        self,
-        conversation_history: List[Dict[str, Any]]
+        self, conversation_history: List[Dict[str, Any]]
     ) -> List[List[torch.Tensor]]:
         """
         Convert conversation history to training sequences.
@@ -437,7 +430,7 @@ class NeuralTrainer:
 
         for conversation in conversation_history:
             sequence = []
-            messages = conversation.get('messages', [])
+            messages = conversation.get("messages", [])
 
             for msg in messages:
                 # Convert message to embedding (placeholder)
@@ -456,7 +449,7 @@ class NeuralTrainer:
         optimizer: optim.Optimizer,
         epoch: int,
         model_name: str,
-        loss: float
+        loss: float,
     ):
         """
         Save model checkpoint.
@@ -471,21 +464,19 @@ class NeuralTrainer:
         checkpoint_path = self.checkpoint_dir / f"{model_name}_epoch_{epoch+1}.pt"
 
         checkpoint = {
-            'epoch': epoch,
-            'model_state_dict': model.state_dict(),
-            'optimizer_state_dict': optimizer.state_dict(),
-            'loss': loss,
-            'config': self.config,
-            'timestamp': datetime.now().isoformat()
+            "epoch": epoch,
+            "model_state_dict": model.state_dict(),
+            "optimizer_state_dict": optimizer.state_dict(),
+            "loss": loss,
+            "config": self.config,
+            "timestamp": datetime.now().isoformat(),
         }
 
         torch.save(checkpoint, checkpoint_path)
         logger.info(f"Checkpoint saved: {checkpoint_path}")
 
     def load_checkpoint(
-        self,
-        model: nn.Module,
-        checkpoint_path: Path
+        self, model: nn.Module, checkpoint_path: Path
     ) -> Tuple[nn.Module, Dict[str, Any]]:
         """
         Load model from checkpoint.
@@ -499,23 +490,20 @@ class NeuralTrainer:
         """
         checkpoint = torch.load(checkpoint_path, map_location=self.device)
 
-        model.load_state_dict(checkpoint['model_state_dict'])
+        model.load_state_dict(checkpoint["model_state_dict"])
         model = model.to(self.device)
 
         info = {
-            'epoch': checkpoint['epoch'],
-            'loss': checkpoint['loss'],
-            'timestamp': checkpoint.get('timestamp', 'unknown')
+            "epoch": checkpoint["epoch"],
+            "loss": checkpoint["loss"],
+            "timestamp": checkpoint.get("timestamp", "unknown"),
         }
 
         logger.info(f"Checkpoint loaded: {checkpoint_path}")
 
         return model, info
 
-    def generate_synthetic_data(
-        self,
-        num_samples: int = 1000
-    ) -> QueryDataset:
+    def generate_synthetic_data(self, num_samples: int = 1000) -> QueryDataset:
         """
         Generate synthetic training data for testing.
 
@@ -543,9 +531,9 @@ class NeuralTrainer:
 
             # Generate random metadata
             meta = {
-                'user_id': f'user_{i % 10}',
-                'conversation_length': i % 20,
-                'context_relevance': np.random.random()
+                "user_id": f"user_{i % 10}",
+                "conversation_length": i % 20,
+                "context_relevance": np.random.random(),
             }
             metadata.append(meta)
 
@@ -569,5 +557,5 @@ def create_trainer(config: Dict[str, Any]) -> NeuralTrainer:
     Returns:
         Configured NeuralTrainer instance
     """
-    device = 'cuda' if torch.cuda.is_available() else 'cpu'
+    device = "cuda" if torch.cuda.is_available() else "cpu"
     return NeuralTrainer(config, device)

@@ -2,12 +2,13 @@
 Token optimization for efficient context usage within daily limits
 """
 
-import tiktoken
-from typing import List, Tuple, Dict, Any
-import torch
-import numpy as np
-from sentence_transformers import util
 import re
+from typing import Any, Dict, List, Tuple
+
+import numpy as np
+import tiktoken
+import torch
+from sentence_transformers import util
 
 
 class TokenOptimizer:
@@ -27,8 +28,8 @@ class TokenOptimizer:
         self.encoding = tiktoken.get_encoding("cl100k_base")
 
         # Reserve tokens for different parts
-        self.response_reserve = config.get('tokens', {}).get('response_reserve', 200)
-        self.system_reserve = config.get('tokens', {}).get('system_reserve', 50)
+        self.response_reserve = config.get("tokens", {}).get("response_reserve", 200)
+        self.system_reserve = config.get("tokens", {}).get("system_reserve", 50)
 
         print("✅ Token Optimizer initialized")
 
@@ -48,12 +49,7 @@ class TokenOptimizer:
             # Fallback to word-based estimation
             return int(len(text.split()) * 1.3)
 
-    def optimize_context(
-        self,
-        query: str,
-        context: str,
-        max_tokens: int
-    ) -> str:
+    def optimize_context(self, query: str, context: str, max_tokens: int) -> str:
         """
         Optimize context to fit within token budget.
 
@@ -68,7 +64,9 @@ class TokenOptimizer:
         query_tokens = self.count_tokens(query)
 
         # Calculate available tokens for context
-        available = max_tokens - query_tokens - self.response_reserve - self.system_reserve
+        available = (
+            max_tokens - query_tokens - self.response_reserve - self.system_reserve
+        )
 
         if available <= 0:
             return ""
@@ -116,12 +114,12 @@ class TokenOptimizer:
                         selected_sentences.append(truncated)
                 break
 
-        return ' '.join(selected_sentences)
+        return " ".join(selected_sentences)
 
     def _split_into_sentences(self, text: str) -> List[str]:
         """Split text into sentences"""
         # Simple sentence splitting
-        sentences = re.split(r'(?<=[.!?])\s+', text)
+        sentences = re.split(r"(?<=[.!?])\s+", text)
         return [s.strip() for s in sentences if s.strip()]
 
     def _truncate_to_tokens(self, text: str, max_tokens: int) -> str:
@@ -148,7 +146,7 @@ class TokenOptimizer:
         documents: List[str],
         query_embedding: torch.Tensor,
         doc_embeddings: List[torch.Tensor],
-        max_tokens: int
+        max_tokens: int,
     ) -> List[str]:
         """
         Select most relevant documents within token budget using embeddings.
@@ -210,9 +208,7 @@ class TokenOptimizer:
         return estimated
 
     def calculate_daily_usage(
-        self,
-        user_id: str,
-        usage_history: List[Dict[str, Any]]
+        self, user_id: str, usage_history: List[Dict[str, Any]]
     ) -> Dict[str, Any]:
         """
         Calculate user's daily token usage.
@@ -224,26 +220,23 @@ class TokenOptimizer:
         Returns:
             Usage statistics
         """
-        total_tokens = sum(record.get('tokens', 0) for record in usage_history)
-        daily_limit = self.config.get('tokens', {}).get('daily_limit', 1000)
+        total_tokens = sum(record.get("tokens", 0) for record in usage_history)
+        daily_limit = self.config.get("tokens", {}).get("daily_limit", 1000)
 
         remaining = max(0, daily_limit - total_tokens)
         percentage = (total_tokens / daily_limit * 100) if daily_limit > 0 else 0
 
         return {
-            'user_id': user_id,
-            'tokens_used': total_tokens,
-            'tokens_remaining': remaining,
-            'daily_limit': daily_limit,
-            'usage_percentage': round(percentage, 2),
-            'can_query': remaining > 50  # Need at least 50 tokens
+            "user_id": user_id,
+            "tokens_used": total_tokens,
+            "tokens_remaining": remaining,
+            "daily_limit": daily_limit,
+            "usage_percentage": round(percentage, 2),
+            "can_query": remaining > 50,  # Need at least 50 tokens
         }
 
     def optimize_for_budget(
-        self,
-        query: str,
-        context_parts: List[Dict[str, Any]],
-        remaining_tokens: int
+        self, query: str, context_parts: List[Dict[str, Any]], remaining_tokens: int
     ) -> str:
         """
         Optimize multiple context parts to fit within remaining token budget.
@@ -264,9 +257,7 @@ class TokenOptimizer:
 
         # Sort by priority
         sorted_parts = sorted(
-            context_parts,
-            key=lambda x: x.get('priority', 0),
-            reverse=True
+            context_parts, key=lambda x: x.get("priority", 0), reverse=True
         )
 
         # Allocate tokens proportionally to priority
@@ -274,8 +265,8 @@ class TokenOptimizer:
         current_tokens = 0
 
         for part in sorted_parts:
-            content = part.get('content', '')
-            priority = part.get('priority', 1.0)
+            content = part.get("content", "")
+            priority = part.get("priority", 1.0)
 
             part_tokens = self.count_tokens(content)
             allocated = int(available * priority)
@@ -289,4 +280,4 @@ class TokenOptimizer:
                     selected_parts.append(truncated)
                     current_tokens += allocated
 
-        return '\n\n'.join(selected_parts)
+        return "\n\n".join(selected_parts)

@@ -17,28 +17,44 @@ print()
 
 # Test Configuration
 TEST_CONFIG = {
-    'tokens': {
-        'daily_limit': 1000,
-        'response_reserve': 200,
-        'system_reserve': 50,
-        'max_context_length': 4000
+    "tokens": {
+        "daily_limit": 1000,
+        "response_reserve": 200,
+        "system_reserve": 50,
+        "max_context_length": 4000,
     },
-    'neural': {
-        'd_model': 384,
-        'num_heads': 8,
-        'dropout': 0.1
-    },
-    'pipeline': {
-        'version': '1.0',
-        'query_pipeline': {
-            'stages': [
-                {'name': 'query_understanding', 'enabled': True, 'timeout': 2.0, 'required': True},
-                {'name': 'retrieval', 'enabled': True, 'timeout': 5.0, 'required': True},
-                {'name': 'context_building', 'enabled': True, 'timeout': 2.0, 'required': True},
-                {'name': 'response_generation', 'enabled': True, 'timeout': 10.0, 'required': True},
+    "neural": {"d_model": 384, "num_heads": 8, "dropout": 0.1},
+    "pipeline": {
+        "version": "1.0",
+        "query_pipeline": {
+            "stages": [
+                {
+                    "name": "query_understanding",
+                    "enabled": True,
+                    "timeout": 2.0,
+                    "required": True,
+                },
+                {
+                    "name": "retrieval",
+                    "enabled": True,
+                    "timeout": 5.0,
+                    "required": True,
+                },
+                {
+                    "name": "context_building",
+                    "enabled": True,
+                    "timeout": 2.0,
+                    "required": True,
+                },
+                {
+                    "name": "response_generation",
+                    "enabled": True,
+                    "timeout": 10.0,
+                    "required": True,
+                },
             ]
-        }
-    }
+        },
+    },
 }
 
 
@@ -51,19 +67,27 @@ def test_token_optimizer():
         optimizer = TokenOptimizer(TEST_CONFIG)
 
         # Test token counting
-        text = "This is a test query about machine learning and artificial intelligence."
+        text = (
+            "This is a test query about machine learning and artificial intelligence."
+        )
         tokens = optimizer.count_tokens(text)
         print(f"   ✅ Token counting: {tokens} tokens")
 
         # Test context optimization
         long_context = "AI is transforming the world. " * 100
-        optimized = optimizer.optimize_context("What is AI?", long_context, max_tokens=100)
+        optimized = optimizer.optimize_context(
+            "What is AI?", long_context, max_tokens=100
+        )
         optimized_tokens = optimizer.count_tokens(optimized)
-        print(f"   ✅ Context optimization: {optimized_tokens} tokens (from {optimizer.count_tokens(long_context)})")
+        print(
+            f"   ✅ Context optimization: {optimized_tokens} tokens (from {optimizer.count_tokens(long_context)})"
+        )
 
         # Test daily usage
-        usage_stats = optimizer.calculate_daily_usage("test_user", [{'tokens': 300}])
-        print(f"   ✅ Daily usage tracking: {usage_stats['tokens_remaining']}/{usage_stats['daily_limit']} remaining")
+        usage_stats = optimizer.calculate_daily_usage("test_user", [{"tokens": 300}])
+        print(
+            f"   ✅ Daily usage tracking: {usage_stats['tokens_remaining']}/{usage_stats['daily_limit']} remaining"
+        )
 
         return True
     except Exception as e:
@@ -81,18 +105,22 @@ async def test_context_processor():
 
         # Test context building
         retrieved_docs = [
-            {'content': 'AI is artificial intelligence', 'score': 0.9, 'metadata': {}},
-            {'content': 'ML is machine learning', 'score': 0.8, 'metadata': {}}
+            {"content": "AI is artificial intelligence", "score": 0.9, "metadata": {}},
+            {"content": "ML is machine learning", "score": 0.8, "metadata": {}},
         ]
         history = [
-            {'role': 'user', 'content': 'Hello'},
-            {'role': 'assistant', 'content': 'Hi!'}
+            {"role": "user", "content": "Hello"},
+            {"role": "assistant", "content": "Hi!"},
         ]
-        entities = [{'text': 'AI', 'type': 'TECH'}]
+        entities = [{"text": "AI", "type": "TECH"}]
 
-        context = await processor.build_context("What is AI?", retrieved_docs, history, entities)
+        context = await processor.build_context(
+            "What is AI?", retrieved_docs, history, entities
+        )
 
-        print(f"   ✅ Context building: {len(context.text)} chars, {len(context.sources)} sources")
+        print(
+            f"   ✅ Context building: {len(context.text)} chars, {len(context.sources)} sources"
+        )
         print(f"   ✅ Entities: {context.entities}")
 
         # Test context merging
@@ -103,6 +131,7 @@ async def test_context_processor():
     except Exception as e:
         print(f"   ❌ ContextProcessor failed: {e}")
         import traceback
+
         traceback.print_exc()
         return False
 
@@ -111,20 +140,24 @@ def test_feature_engineer():
     """Test FeatureEngineer"""
     print("\n3. Testing FeatureEngineer...")
     try:
-        from ml.feature_engineering import FeatureEngineer
         import numpy as np
+        from ml.feature_engineering import FeatureEngineer
 
         engineer = FeatureEngineer()
 
         # Test text features
-        text_features = engineer.extract_text_features("This is a test! How does it work?")
+        text_features = engineer.extract_text_features(
+            "This is a test! How does it work?"
+        )
         print(f"   ✅ Text features: {len(text_features)} features extracted")
 
         # Test conversation features
-        conv_features = engineer.extract_conversation_features([
-            {'role': 'user', 'content': 'Hello'},
-            {'role': 'assistant', 'content': 'Hi there!'}
-        ])
+        conv_features = engineer.extract_conversation_features(
+            [
+                {"role": "user", "content": "Hello"},
+                {"role": "assistant", "content": "Hi there!"},
+            ]
+        )
         print(f"   ✅ Conversation features: {conv_features['turn_count']} turns")
 
         # Test feature vector
@@ -142,12 +175,13 @@ def test_model_registry():
     """Test ModelRegistry"""
     print("\n4. Testing ModelRegistry...")
     try:
-        from ml.model_registry import ModelRegistry
-        import tempfile
         import os
+        import tempfile
+
+        from ml.model_registry import ModelRegistry
 
         # Use temporary file
-        temp_file = tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False)
+        temp_file = tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False)
         registry = ModelRegistry(temp_file.name)
 
         # Register model
@@ -178,9 +212,11 @@ def test_metrics():
         metrics = IntelligenceMetrics()
 
         # Test retrieval metrics
-        retrieved = [{'id': f'doc{i}'} for i in range(1, 6)]
-        relevant = ['doc2', 'doc4', 'doc6']
-        retrieval_metrics = metrics.calculate_retrieval_metrics(retrieved, relevant, k=5)
+        retrieved = [{"id": f"doc{i}"} for i in range(1, 6)]
+        relevant = ["doc2", "doc4", "doc6"]
+        retrieval_metrics = metrics.calculate_retrieval_metrics(
+            retrieved, relevant, k=5
+        )
         print(f"   ✅ Retrieval metrics: P@5={retrieval_metrics['precision@5']:.3f}")
 
         # Test latency metrics
@@ -191,7 +227,9 @@ def test_metrics():
         # Test token efficiency
         tokens = [100, 150, 120, 200]
         token_metrics = metrics.calculate_token_efficiency_metrics(tokens)
-        print(f"   ✅ Token efficiency: {token_metrics['estimated_daily_queries']} queries/day")
+        print(
+            f"   ✅ Token efficiency: {token_metrics['estimated_daily_queries']} queries/day"
+        )
 
         return True
     except Exception as e:
@@ -216,6 +254,7 @@ def test_query_pipeline():
     except Exception as e:
         print(f"   ❌ QueryPipeline failed: {e}")
         import traceback
+
         traceback.print_exc()
         return False
 
@@ -233,11 +272,15 @@ async def test_orchestrator_integration():
         stats = await orchestrator.get_statistics()
         print(f"   ✅ Orchestrator initialized")
         print(f"   ✅ Pipeline mode: {stats['pipeline_enabled']}")
-        print(f"   ✅ Components loaded: {sum(stats['components_loaded'].values())}/{len(stats['components_loaded'])}")
+        print(
+            f"   ✅ Components loaded: {sum(stats['components_loaded'].values())}/{len(stats['components_loaded'])}"
+        )
 
         # Test token stats
         token_stats = orchestrator.get_user_token_stats("test_user")
-        print(f"   ✅ Token tracking: {token_stats['tokens_remaining']} tokens remaining")
+        print(
+            f"   ✅ Token tracking: {token_stats['tokens_remaining']} tokens remaining"
+        )
 
         await orchestrator.shutdown()
 
@@ -245,6 +288,7 @@ async def test_orchestrator_integration():
     except Exception as e:
         print(f"   ❌ Orchestrator integration failed: {e}")
         import traceback
+
         traceback.print_exc()
         return False
 

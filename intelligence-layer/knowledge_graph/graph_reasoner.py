@@ -15,13 +15,13 @@ Author: Cappy Intelligence Layer
 Version: 1.0
 """
 
-from typing import Dict, Any, List, Optional, Tuple, Set
-from dataclasses import dataclass
 import logging
 from collections import defaultdict
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional, Set, Tuple
 
-from .graph_builder import KnowledgeGraph, GraphNode, GraphEdge
 from .entity_extractor import EntityType, RelationType
+from .graph_builder import GraphEdge, GraphNode, KnowledgeGraph
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +29,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class ReasoningResult:
     """Result from reasoning process"""
+
     answer: str  # The answer or inference
     confidence: float  # Confidence in answer (0-1)
     evidence: List[str]  # Supporting evidence (paths, nodes, etc.)
@@ -39,11 +40,7 @@ class ReasoningResult:
 class GraphReasoner:
     """Reasoning engine for knowledge graphs"""
 
-    def __init__(
-        self,
-        graph: KnowledgeGraph,
-        config: Optional[Dict[str, Any]] = None
-    ):
+    def __init__(self, graph: KnowledgeGraph, config: Optional[Dict[str, Any]] = None):
         """
         Initialize graph reasoner.
 
@@ -55,8 +52,8 @@ class GraphReasoner:
         self.config = config or {}
 
         # Reasoning parameters
-        self.max_hops = self.config.get('max_hops', 3)
-        self.min_confidence = self.config.get('min_confidence', 0.5)
+        self.max_hops = self.config.get("max_hops", 3)
+        self.min_confidence = self.config.get("min_confidence", 0.5)
 
         logger.info(f"GraphReasoner initialized (max_hops={self.max_hops})")
 
@@ -78,7 +75,7 @@ class GraphReasoner:
                 answer="Unable to find relevant entities in question",
                 confidence=0.0,
                 evidence=[],
-                reasoning_type="failed"
+                reasoning_type="failed",
             )
 
         # Route to appropriate reasoning method based on intent
@@ -94,9 +91,7 @@ class GraphReasoner:
             return self._answer_generic(question, entities)
 
     def infer_relationships(
-        self,
-        source_text: str,
-        target_text: str
+        self, source_text: str, target_text: str
     ) -> List[Tuple[str, float]]:
         """
         Infer possible relationships between two entities.
@@ -117,7 +112,9 @@ class GraphReasoner:
         inferred = []
 
         # Find paths between entities
-        paths = self.graph.find_paths(source_node.id, target_node.id, max_length=self.max_hops)
+        paths = self.graph.find_paths(
+            source_node.id, target_node.id, max_length=self.max_hops
+        )
 
         if paths:
             # Direct or short path exists
@@ -139,9 +136,7 @@ class GraphReasoner:
         return inferred
 
     def find_similar_entities(
-        self,
-        entity_text: str,
-        top_k: int = 5
+        self, entity_text: str, top_k: int = 5
     ) -> List[Tuple[GraphNode, float]]:
         """
         Find entities similar to the given entity.
@@ -160,7 +155,7 @@ class GraphReasoner:
         similarities = []
 
         # Get entity neighbors and their types
-        neighbors = self.graph.get_neighbors(entity_node.id, direction='both')
+        neighbors = self.graph.get_neighbors(entity_node.id, direction="both")
         neighbor_types = {n.type for n in neighbors}
 
         # Compare with other entities
@@ -173,20 +168,22 @@ class GraphReasoner:
             # 2. Type similarity
             # 3. Relationship patterns
 
-            node_neighbors = self.graph.get_neighbors(node_id, direction='both')
+            node_neighbors = self.graph.get_neighbors(node_id, direction="both")
             node_neighbor_types = {n.type for n in node_neighbors}
 
             # Shared neighbors
-            shared_neighbors = len(set(n.id for n in neighbors).intersection(
-                set(n.id for n in node_neighbors)
-            ))
+            shared_neighbors = len(
+                set(n.id for n in neighbors).intersection(
+                    set(n.id for n in node_neighbors)
+                )
+            )
 
             # Type similarity
             type_match = 1.0 if node.type == entity_node.type else 0.5
 
             # Calculate similarity
             neighbor_sim = shared_neighbors / max(len(neighbors), 1)
-            similarity = (0.6 * neighbor_sim + 0.4 * type_match)
+            similarity = 0.6 * neighbor_sim + 0.4 * type_match
 
             if similarity > 0.1:
                 similarities.append((node, similarity))
@@ -197,9 +194,7 @@ class GraphReasoner:
         return similarities[:top_k]
 
     def explain_relationship(
-        self,
-        source_text: str,
-        target_text: str
+        self, source_text: str, target_text: str
     ) -> ReasoningResult:
         """
         Explain the relationship between two entities.
@@ -219,18 +214,20 @@ class GraphReasoner:
                 answer=f"Entities not found in graph",
                 confidence=0.0,
                 evidence=[],
-                reasoning_type="failed"
+                reasoning_type="failed",
             )
 
         # Find paths
-        paths = self.graph.find_paths(source_node.id, target_node.id, max_length=self.max_hops)
+        paths = self.graph.find_paths(
+            source_node.id, target_node.id, max_length=self.max_hops
+        )
 
         if not paths:
             return ReasoningResult(
                 answer=f"No direct relationship found between {source_text} and {target_text}",
                 confidence=0.3,
                 evidence=[],
-                reasoning_type="no_path"
+                reasoning_type="no_path",
             )
 
         # Use shortest path
@@ -248,16 +245,22 @@ class GraphReasoner:
             next_node = self.graph.get_node(next_id)
 
             # Find edge
-            edge = next((
-                e for e in self.graph.outgoing.get(current_id, [])
-                if e.target_id == next_id
-            ), None)
+            edge = next(
+                (
+                    e
+                    for e in self.graph.outgoing.get(current_id, [])
+                    if e.target_id == next_id
+                ),
+                None,
+            )
 
             if edge and current_node and next_node:
                 explanation_parts.append(
                     f"{current_node.text} {edge.relation.replace('_', ' ')} {next_node.text}"
                 )
-                evidence.append(f"{current_node.text} --[{edge.relation}]--> {next_node.text}")
+                evidence.append(
+                    f"{current_node.text} --[{edge.relation}]--> {next_node.text}"
+                )
 
         explanation = ". ".join(explanation_parts)
 
@@ -265,13 +268,11 @@ class GraphReasoner:
             answer=explanation,
             confidence=0.8,
             evidence=evidence,
-            reasoning_type="path_explanation"
+            reasoning_type="path_explanation",
         )
 
     def multi_hop_query(
-        self,
-        start_entity: str,
-        relation_chain: List[str]
+        self, start_entity: str, relation_chain: List[str]
     ) -> List[GraphNode]:
         """
         Perform multi-hop query following a chain of relations.
@@ -312,9 +313,7 @@ class GraphReasoner:
         return current_nodes
 
     def get_entity_context(
-        self,
-        entity_text: str,
-        max_depth: int = 2
+        self, entity_text: str, max_depth: int = 2
     ) -> Dict[str, Any]:
         """
         Get comprehensive context about an entity.
@@ -331,12 +330,12 @@ class GraphReasoner:
             return {}
 
         context = {
-            'entity': entity_text,
-            'type': entity_node.type,
-            'properties': entity_node.properties,
-            'direct_relationships': {},
-            'related_entities': [],
-            'inferred_facts': []
+            "entity": entity_text,
+            "type": entity_node.type,
+            "properties": entity_node.properties,
+            "direct_relationships": {},
+            "related_entities": [],
+            "inferred_facts": [],
         }
 
         # Get direct relationships
@@ -344,15 +343,14 @@ class GraphReasoner:
             target = self.graph.get_node(edge.target_id)
             if target:
                 relation = edge.relation
-                if relation not in context['direct_relationships']:
-                    context['direct_relationships'][relation] = []
-                context['direct_relationships'][relation].append(target.text)
+                if relation not in context["direct_relationships"]:
+                    context["direct_relationships"][relation] = []
+                context["direct_relationships"][relation].append(target.text)
 
         # Get related entities (multi-hop)
         related_nodes = self.graph.get_related_nodes(entity_node.id, max_hops=max_depth)
-        context['related_entities'] = [
-            {'text': n.text, 'type': n.type}
-            for n in related_nodes[:10]
+        context["related_entities"] = [
+            {"text": n.text, "type": n.type} for n in related_nodes[:10]
         ]
 
         # Infer facts
@@ -360,13 +358,15 @@ class GraphReasoner:
             # Infer who uses/created this technology
             creators = []
             for edge in self.graph.incoming.get(entity_node.id, []):
-                if edge.relation in ['created_by', 'developed_by']:
+                if edge.relation in ["created_by", "developed_by"]:
                     source = self.graph.get_node(edge.source_id)
                     if source:
                         creators.append(source.text)
 
             if creators:
-                context['inferred_facts'].append(f"Created/developed by: {', '.join(creators)}")
+                context["inferred_facts"].append(
+                    f"Created/developed by: {', '.join(creators)}"
+                )
 
         return context
 
@@ -386,7 +386,11 @@ class GraphReasoner:
             intent = "what_is"
         elif question_lower.startswith("where") or "where is" in question_lower:
             intent = "where"
-        elif question_lower.startswith("who") or "who is" in question_lower or "who created" in question_lower:
+        elif (
+            question_lower.startswith("who")
+            or "who is" in question_lower
+            or "who created" in question_lower
+        ):
             intent = "who"
         elif "relationship" in question_lower or "related" in question_lower:
             intent = "relationship"
@@ -420,7 +424,7 @@ class GraphReasoner:
             answer=answer,
             confidence=0.7,
             evidence=[f"Type: {entity_node.type}"],
-            reasoning_type="definition"
+            reasoning_type="definition",
         )
 
     def _answer_where(self, entities: List[str]) -> ReasoningResult:
@@ -443,14 +447,14 @@ class GraphReasoner:
                         answer=f"{entity_text} is located in {target.text}",
                         confidence=0.8,
                         evidence=[f"located_in: {target.text}"],
-                        reasoning_type="location"
+                        reasoning_type="location",
                     )
 
         return ReasoningResult(
             answer=f"Location of {entity_text} not found in graph",
             confidence=0.2,
             evidence=[],
-            reasoning_type="location_unknown"
+            reasoning_type="location_unknown",
         )
 
     def _answer_who(self, entities: List[str]) -> ReasoningResult:
@@ -473,20 +477,22 @@ class GraphReasoner:
                         answer=f"{entity_text} was created by {source.text}",
                         confidence=0.8,
                         evidence=[f"{edge.relation}: {source.text}"],
-                        reasoning_type="creator"
+                        reasoning_type="creator",
                     )
 
         return ReasoningResult(
             answer=f"Creator of {entity_text} not found in graph",
             confidence=0.2,
             evidence=[],
-            reasoning_type="creator_unknown"
+            reasoning_type="creator_unknown",
         )
 
     def _answer_relationship(self, entities: List[str]) -> ReasoningResult:
         """Answer relationship questions"""
         if len(entities) < 2:
-            return ReasoningResult("Need two entities for relationship", 0.0, [], "failed")
+            return ReasoningResult(
+                "Need two entities for relationship", 0.0, [], "failed"
+            )
 
         return self.explain_relationship(entities[0], entities[1])
 
@@ -501,17 +507,17 @@ class GraphReasoner:
         # Build answer from context
         answer = f"{entities[0]} is a {context.get('type', 'entity')}"
 
-        if context.get('direct_relationships'):
+        if context.get("direct_relationships"):
             relations = []
-            for rel, targets in context['direct_relationships'].items():
+            for rel, targets in context["direct_relationships"].items():
                 relations.append(f"{rel.replace('_', ' ')}: {', '.join(targets[:2])}")
             answer += ". " + ". ".join(relations[:3])
 
         return ReasoningResult(
             answer=answer,
             confidence=0.5,
-            evidence=list(context.get('inferred_facts', [])[:3]),
-            reasoning_type="context_based"
+            evidence=list(context.get("inferred_facts", [])[:3]),
+            reasoning_type="context_based",
         )
 
     def _extract_relations_from_path(self, path: List[str]) -> List[Tuple[str, float]]:
@@ -523,10 +529,14 @@ class GraphReasoner:
             next_id = path[i + 1]
 
             # Find edge
-            edge = next((
-                e for e in self.graph.outgoing.get(current_id, [])
-                if e.target_id == next_id
-            ), None)
+            edge = next(
+                (
+                    e
+                    for e in self.graph.outgoing.get(current_id, [])
+                    if e.target_id == next_id
+                ),
+                None,
+            )
 
             if edge:
                 relations.append((edge.relation, edge.confidence))
@@ -535,8 +545,7 @@ class GraphReasoner:
 
 
 def create_graph_reasoner(
-    graph: KnowledgeGraph,
-    config: Optional[Dict[str, Any]] = None
+    graph: KnowledgeGraph, config: Optional[Dict[str, Any]] = None
 ) -> GraphReasoner:
     """
     Factory function to create graph reasoner.

@@ -3,16 +3,18 @@ Benchmark suite for intelligence layer evaluation
 """
 
 import asyncio
-from typing import List, Dict, Any
 import json
+from dataclasses import asdict, dataclass
 from datetime import datetime
-from dataclasses import dataclass, asdict
+from typing import Any, Dict, List
+
 import numpy as np
 
 
 @dataclass
 class BenchmarkResult:
     """Container for benchmark results"""
+
     test_name: str
     accuracy: float
     precision: float
@@ -41,8 +43,7 @@ class IntelligenceBenchmark:
         print("✅ Intelligence Benchmark initialized")
 
     async def run_rag_benchmark(
-        self,
-        test_queries: List[Dict[str, Any]]
+        self, test_queries: List[Dict[str, Any]]
     ) -> BenchmarkResult:
         """
         Benchmark RAG retrieval quality.
@@ -60,8 +61,8 @@ class IntelligenceBenchmark:
         latencies = []
 
         for test in test_queries:
-            query = test['query']
-            expected_entities = set(test.get('expected_entities', []))
+            query = test["query"]
+            expected_entities = set(test.get("expected_entities", []))
 
             start = asyncio.get_event_loop().time()
             result = await self.orchestrator.process_query(query, "benchmark_user")
@@ -70,7 +71,7 @@ class IntelligenceBenchmark:
             latencies.append(latency)
 
             # Check if expected entities were found
-            found_entities = set([e.get('text', '') for e in result.entities])
+            found_entities = set([e.get("text", "") for e in result.entities])
             if expected_entities.intersection(found_entities):
                 correct += 1
 
@@ -85,7 +86,7 @@ class IntelligenceBenchmark:
             f1_score=accuracy,
             avg_latency=avg_latency,
             total_queries=total,
-            timestamp=datetime.utcnow().isoformat()
+            timestamp=datetime.utcnow().isoformat(),
         )
 
         self.results.append(result)
@@ -94,9 +95,7 @@ class IntelligenceBenchmark:
         return result
 
     async def run_response_quality_benchmark(
-        self,
-        test_queries: List[str],
-        num_samples: int = 50
+        self, test_queries: List[str], num_samples: int = 50
     ) -> BenchmarkResult:
         """
         Benchmark response generation quality.
@@ -131,18 +130,17 @@ class IntelligenceBenchmark:
             f1_score=avg_confidence,
             avg_latency=np.mean(latencies),
             total_queries=num_samples,
-            timestamp=datetime.utcnow().isoformat()
+            timestamp=datetime.utcnow().isoformat(),
         )
 
         self.results.append(result)
-        print(f"✅ Response quality benchmark complete: {avg_confidence:.2%} confidence")
+        print(
+            f"✅ Response quality benchmark complete: {avg_confidence:.2%} confidence"
+        )
 
         return result
 
-    async def run_latency_benchmark(
-        self,
-        num_queries: int = 100
-    ) -> BenchmarkResult:
+    async def run_latency_benchmark(self, num_queries: int = 100) -> BenchmarkResult:
         """
         Benchmark system latency.
 
@@ -171,7 +169,7 @@ class IntelligenceBenchmark:
             f1_score=1.0,
             avg_latency=np.mean(latencies),
             total_queries=num_queries,
-            timestamp=datetime.utcnow().isoformat()
+            timestamp=datetime.utcnow().isoformat(),
         )
 
         self.results.append(result)
@@ -211,6 +209,6 @@ class IntelligenceBenchmark:
     def save_results(self, filepath: str):
         """Save benchmark results to JSON file"""
         results_dict = [asdict(r) for r in self.results]
-        with open(filepath, 'w') as f:
+        with open(filepath, "w") as f:
             json.dump(results_dict, f, indent=2)
         print(f"✅ Results saved to {filepath}")

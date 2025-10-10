@@ -2,48 +2,64 @@
 Integration tests for new intelligence layer components
 """
 
-import pytest
 import asyncio
-import torch
-import numpy as np
-from pathlib import Path
 import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+import torch
 
 # Add parent directory to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from core.processors.token_optimizer import TokenOptimizer
 from core.processors.context_processor import ContextProcessor
+from core.processors.token_optimizer import TokenOptimizer
+from ml.evaluation.metrics import IntelligenceMetrics
 from ml.feature_engineering import FeatureEngineer
 from ml.model_registry import ModelRegistry
-from ml.evaluation.metrics import IntelligenceMetrics
 from pipelines.query_pipeline import QueryPipeline
-
 
 # Sample configuration for testing
 TEST_CONFIG = {
-    'tokens': {
-        'daily_limit': 1000,
-        'response_reserve': 200,
-        'system_reserve': 50,
-        'max_context_length': 4000
+    "tokens": {
+        "daily_limit": 1000,
+        "response_reserve": 200,
+        "system_reserve": 50,
+        "max_context_length": 4000,
     },
-    'neural': {
-        'd_model': 384,
-        'num_heads': 8,
-        'dropout': 0.1
-    },
-    'pipeline': {
-        'version': '1.0',
-        'query_pipeline': {
-            'stages': [
-                {'name': 'query_understanding', 'enabled': True, 'timeout': 2.0, 'required': True},
-                {'name': 'retrieval', 'enabled': True, 'timeout': 5.0, 'required': True},
-                {'name': 'context_building', 'enabled': True, 'timeout': 2.0, 'required': True},
-                {'name': 'response_generation', 'enabled': True, 'timeout': 10.0, 'required': True},
+    "neural": {"d_model": 384, "num_heads": 8, "dropout": 0.1},
+    "pipeline": {
+        "version": "1.0",
+        "query_pipeline": {
+            "stages": [
+                {
+                    "name": "query_understanding",
+                    "enabled": True,
+                    "timeout": 2.0,
+                    "required": True,
+                },
+                {
+                    "name": "retrieval",
+                    "enabled": True,
+                    "timeout": 5.0,
+                    "required": True,
+                },
+                {
+                    "name": "context_building",
+                    "enabled": True,
+                    "timeout": 2.0,
+                    "required": True,
+                },
+                {
+                    "name": "response_generation",
+                    "enabled": True,
+                    "timeout": 10.0,
+                    "required": True,
+                },
             ]
-        }
-    }
+        },
+    },
 }
 
 
@@ -66,7 +82,9 @@ class TestTokenOptimizer:
     def test_context_optimization(self):
         """Test context optimization"""
         query = "What is machine learning?"
-        context = "Machine learning is a subset of artificial intelligence. " * 50  # Long context
+        context = (
+            "Machine learning is a subset of artificial intelligence. " * 50
+        )  # Long context
         max_tokens = 100
 
         optimized = self.optimizer.optimize_context(query, context, max_tokens)
@@ -81,18 +99,14 @@ class TestTokenOptimizer:
     def test_daily_usage_calculation(self):
         """Test daily usage tracking"""
         user_id = "test_user"
-        usage_history = [
-            {'tokens': 100},
-            {'tokens': 200},
-            {'tokens': 150}
-        ]
+        usage_history = [{"tokens": 100}, {"tokens": 200}, {"tokens": 150}]
 
         stats = self.optimizer.calculate_daily_usage(user_id, usage_history)
 
-        assert stats['tokens_used'] == 450
-        assert stats['tokens_remaining'] == 550
-        assert stats['daily_limit'] == 1000
-        assert stats['can_query'] == True
+        assert stats["tokens_used"] == 450
+        assert stats["tokens_remaining"] == 550
+        assert stats["daily_limit"] == 1000
+        assert stats["can_query"] == True
         print(f"✅ Usage stats: {stats['usage_percentage']}% used")
 
     def test_truncate_to_tokens(self):
@@ -119,16 +133,20 @@ class TestContextProcessor:
         """Test context building from multiple sources"""
         query = "What is AI?"
         retrieved_docs = [
-            {'content': 'AI is artificial intelligence', 'score': 0.9, 'metadata': {}},
-            {'content': 'Machine learning is a type of AI', 'score': 0.8, 'metadata': {}}
+            {"content": "AI is artificial intelligence", "score": 0.9, "metadata": {}},
+            {
+                "content": "Machine learning is a type of AI",
+                "score": 0.8,
+                "metadata": {},
+            },
         ]
         conversation_history = [
-            {'role': 'user', 'content': 'Hello'},
-            {'role': 'assistant', 'content': 'Hi! How can I help?'}
+            {"role": "user", "content": "Hello"},
+            {"role": "assistant", "content": "Hi! How can I help?"},
         ]
         entities = [
-            {'text': 'AI', 'type': 'TECHNOLOGY'},
-            {'text': 'machine learning', 'type': 'TECHNOLOGY'}
+            {"text": "AI", "type": "TECHNOLOGY"},
+            {"text": "machine learning", "type": "TECHNOLOGY"},
         ]
 
         context = await self.processor.build_context(
@@ -138,8 +156,8 @@ class TestContextProcessor:
         assert context.text is not None
         assert len(context.text) > 0
         assert len(context.sources) == 2
-        assert 'AI' in context.entities
-        assert context.metadata['num_docs'] == 2
+        assert "AI" in context.entities
+        assert context.metadata["num_docs"] == 2
         print(f"✅ Context built: {len(context.text)} characters")
 
     def test_clean_text(self):
@@ -153,11 +171,7 @@ class TestContextProcessor:
 
     def test_merge_contexts(self):
         """Test context merging with priorities"""
-        contexts = [
-            "This is context 1",
-            "This is context 2",
-            "This is context 3"
-        ]
+        contexts = ["This is context 1", "This is context 2", "This is context 3"]
         priorities = [0.3, 0.6, 0.1]
 
         merged = self.processor.merge_contexts(contexts, priorities)
@@ -180,27 +194,27 @@ class TestFeatureEngineer:
 
         features = self.engineer.extract_text_features(text)
 
-        assert 'word_count' in features
-        assert 'char_count' in features
-        assert 'sentence_count' in features
-        assert features['word_count'] > 0
-        assert features['question_marks'] == 1
-        assert features['exclamation_marks'] == 1
+        assert "word_count" in features
+        assert "char_count" in features
+        assert "sentence_count" in features
+        assert features["word_count"] > 0
+        assert features["question_marks"] == 1
+        assert features["exclamation_marks"] == 1
         print(f"✅ Extracted {len(features)} text features")
 
     def test_extract_conversation_features(self):
         """Test conversation feature extraction"""
         history = [
-            {'role': 'user', 'content': 'Hello there'},
-            {'role': 'assistant', 'content': 'Hi! How can I help you today?'},
-            {'role': 'user', 'content': 'I need help with Python'}
+            {"role": "user", "content": "Hello there"},
+            {"role": "assistant", "content": "Hi! How can I help you today?"},
+            {"role": "user", "content": "I need help with Python"},
         ]
 
         features = self.engineer.extract_conversation_features(history)
 
-        assert features['turn_count'] == 3
-        assert features['user_message_count'] == 2
-        assert features['assistant_message_count'] == 1
+        assert features["turn_count"] == 3
+        assert features["user_message_count"] == 2
+        assert features["assistant_message_count"] == 1
         print(f"✅ Extracted {len(features)} conversation features")
 
     def test_create_feature_vector(self):
@@ -208,10 +222,7 @@ class TestFeatureEngineer:
         text = "Sample query text"
         embeddings = np.random.rand(384)
 
-        vector = self.engineer.create_feature_vector(
-            text=text,
-            embeddings=embeddings
-        )
+        vector = self.engineer.create_feature_vector(text=text, embeddings=embeddings)
 
         assert isinstance(vector, np.ndarray)
         assert len(vector) > 0
@@ -234,12 +245,16 @@ class TestModelRegistry:
     def setup_method(self):
         """Setup test fixtures"""
         import tempfile
-        self.temp_file = tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False)
+
+        self.temp_file = tempfile.NamedTemporaryFile(
+            mode="w", suffix=".json", delete=False
+        )
         self.registry = ModelRegistry(self.temp_file.name)
 
     def teardown_method(self):
         """Cleanup"""
         import os
+
         if os.path.exists(self.temp_file.name):
             os.remove(self.temp_file.name)
 
@@ -250,13 +265,13 @@ class TestModelRegistry:
             model_type="embedding",
             version="1.0.0",
             model_path="/path/to/model",
-            metadata={'dim': 384}
+            metadata={"dim": 384},
         )
 
         assert model_id == "test_model_1.0.0"
         info = self.registry.get_model_info(model_id)
         assert info is not None
-        assert info['status'] == 'active'
+        assert info["status"] == "active"
         print(f"✅ Model registered: {model_id}")
 
     def test_list_models(self):
@@ -292,22 +307,22 @@ class TestIntelligenceMetrics:
     def test_retrieval_metrics(self):
         """Test retrieval metrics calculation"""
         retrieved_docs = [
-            {'id': 'doc1'},
-            {'id': 'doc2'},
-            {'id': 'doc3'},
-            {'id': 'doc4'},
-            {'id': 'doc5'}
+            {"id": "doc1"},
+            {"id": "doc2"},
+            {"id": "doc3"},
+            {"id": "doc4"},
+            {"id": "doc5"},
         ]
-        relevant_doc_ids = ['doc2', 'doc4', 'doc6']
+        relevant_doc_ids = ["doc2", "doc4", "doc6"]
 
         metrics = self.metrics.calculate_retrieval_metrics(
             retrieved_docs, relevant_doc_ids, k=5
         )
 
-        assert 'precision@5' in metrics
-        assert 'recall@5' in metrics
-        assert 'mean_average_precision' in metrics
-        assert 0 <= metrics['precision@5'] <= 1
+        assert "precision@5" in metrics
+        assert "recall@5" in metrics
+        assert "mean_average_precision" in metrics
+        assert 0 <= metrics["precision@5"] <= 1
         print(f"✅ Retrieval metrics: P@5={metrics['precision@5']:.3f}")
 
     def test_latency_metrics(self):
@@ -316,21 +331,23 @@ class TestIntelligenceMetrics:
 
         metrics = self.metrics.calculate_latency_metrics(latencies)
 
-        assert 'mean_latency' in metrics
-        assert 'median_latency' in metrics
-        assert 'p95_latency' in metrics
-        assert metrics['mean_latency'] > 0
+        assert "mean_latency" in metrics
+        assert "median_latency" in metrics
+        assert "p95_latency" in metrics
+        assert metrics["mean_latency"] > 0
         print(f"✅ Latency metrics: mean={metrics['mean_latency']:.3f}s")
 
     def test_token_efficiency_metrics(self):
         """Test token efficiency metrics"""
         tokens_used = [100, 150, 120, 200, 180]
 
-        metrics = self.metrics.calculate_token_efficiency_metrics(tokens_used, tokens_limit=1000)
+        metrics = self.metrics.calculate_token_efficiency_metrics(
+            tokens_used, tokens_limit=1000
+        )
 
-        assert 'avg_tokens_per_query' in metrics
-        assert 'estimated_daily_queries' in metrics
-        assert metrics['total_tokens_used'] == sum(tokens_used)
+        assert "avg_tokens_per_query" in metrics
+        assert "estimated_daily_queries" in metrics
+        assert metrics["total_tokens_used"] == sum(tokens_used)
         print(f"✅ Token efficiency: {metrics['estimated_daily_queries']} queries/day")
 
 
@@ -345,19 +362,19 @@ class TestQueryPipeline:
         """Test pipeline initialization"""
         info = self.pipeline.get_pipeline_info()
 
-        assert info['total_stages'] > 0
-        assert 'stages' in info
-        assert info['version'] == '1.0'
+        assert info["total_stages"] > 0
+        assert "stages" in info
+        assert info["version"] == "1.0"
         print(f"✅ Pipeline initialized with {info['total_stages']} stages")
 
     def test_pipeline_info(self):
         """Test getting pipeline info"""
         info = self.pipeline.get_pipeline_info()
 
-        for stage in info['stages']:
-            assert 'name' in stage
-            assert 'timeout' in stage
-            assert 'required' in stage
+        for stage in info["stages"]:
+            assert "name" in stage
+            assert "timeout" in stage
+            assert "required" in stage
 
         print(f"✅ Pipeline stages: {[s['name'] for s in info['stages']]}")
 
@@ -370,9 +387,4 @@ if __name__ == "__main__":
     print()
 
     # Run tests
-    pytest.main([
-        __file__,
-        '-v',
-        '--tb=short',
-        '-s'  # Show print statements
-    ])
+    pytest.main([__file__, "-v", "--tb=short", "-s"])  # Show print statements

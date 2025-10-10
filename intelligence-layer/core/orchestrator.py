@@ -4,24 +4,24 @@ Coordinates all ML/DL processing components
 """
 
 import asyncio
-import time
-from typing import Dict, Any, List, Optional
-from dataclasses import dataclass, field
-import torch
-from datetime import datetime
-import httpx
 import os
-
-from .models.embedding_engine import EmbeddingEngine
-from .config import config
-
-# Import new intelligence layer components
-from .processors.token_optimizer import TokenOptimizer
-from .processors.context_processor import ContextProcessor
-
 # Import Neural Enhancement Layer v2 (ACTIVE NEURAL PROCESSING)
 import sys
+import time
+from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+import httpx
+import torch
+
+from .config import config
+from .models.embedding_engine import EmbeddingEngine
+from .processors.context_processor import ContextProcessor
+# Import new intelligence layer components
+from .processors.token_optimizer import TokenOptimizer
+
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from neural_enhancer_v2 import NeuralEnhancer
 
@@ -29,28 +29,29 @@ from neural_enhancer_v2 import NeuralEnhancer
 try:
     import sys
     from pathlib import Path
+
     sys.path.insert(0, str(Path(__file__).parent.parent))
     from rag.simple_retriever import SimpleRetriever
+
     RETRIEVER_AVAILABLE = True
 except ImportError as e:
     print(f"⚠️  Retriever not available: {e}")
     RETRIEVER_AVAILABLE = False
 
-# Import monitoring and caching
-from utils.monitoring import metrics
-from utils.cache import SimpleCache
-
-# Import pipeline
-from pipelines.query_pipeline import QueryPipeline
-
 # Import ML components
 from ml.feature_engineering import FeatureEngineer
 from ml.model_registry import ModelRegistry
+# Import pipeline
+from pipelines.query_pipeline import QueryPipeline
+from utils.cache import SimpleCache
+# Import monitoring and caching
+from utils.monitoring import metrics
 
 
 @dataclass
 class QueryResult:
     """Container for query processing result"""
+
     response: str
     intent: str = "general"
     entities: List[Dict[str, Any]] = field(default_factory=list)
@@ -79,10 +80,10 @@ class IntelligenceOrchestrator:
         print("🚀 Initializing Cappy Intelligence Layer...")
 
         # Initialize embedding engine
-        embedding_config = self.config['models']['embedding']
+        embedding_config = self.config["models"]["embedding"]
         self.embedding_engine = None  # Will be lazy-loaded
-        self.embedding_model_name = embedding_config['name']
-        self.embedding_device = embedding_config['device']
+        self.embedding_model_name = embedding_config["name"]
+        self.embedding_device = embedding_config["device"]
 
         # Initialize retriever
         try:
@@ -96,7 +97,7 @@ class IntelligenceOrchestrator:
 
         # Initialize cache
         self.cache = SimpleCache(
-            default_ttl=self.config['databases']['redis']['default_ttl']
+            default_ttl=self.config["databases"]["redis"]["default_ttl"]
         )
 
         # Initialize new intelligence components
@@ -136,8 +137,7 @@ class IntelligenceOrchestrator:
         if self.embedding_engine is None:
             try:
                 self.embedding_engine = EmbeddingEngine(
-                    self.embedding_model_name,
-                    self.embedding_device
+                    self.embedding_model_name, self.embedding_device
                 )
                 print("✅ Embedding engine loaded")
             except Exception as e:
@@ -147,9 +147,13 @@ class IntelligenceOrchestrator:
         # Initialize Neural Enhancement Layer v2 with embedding engine
         if self.neural_enhancer is None:
             try:
-                self.neural_enhancer = NeuralEnhancer(self.config, self.embedding_engine)
+                self.neural_enhancer = NeuralEnhancer(
+                    self.config, self.embedding_engine
+                )
                 self.neural_active = True
-                print("   🧠 Neural Enhancement Layer v2: ACTIVE (with real embeddings)")
+                print(
+                    "   🧠 Neural Enhancement Layer v2: ACTIVE (with real embeddings)"
+                )
             except Exception as e:
                 print(f"⚠️ Neural enhancer initialization failed: {e}")
                 self.neural_enhancer = None
@@ -161,7 +165,7 @@ class IntelligenceOrchestrator:
         query: str,
         user_id: str,
         conversation_history: Optional[List[Dict[str, Any]]] = None,
-        max_tokens: Optional[int] = None
+        max_tokens: Optional[int] = None,
     ) -> QueryResult:
         """Process a user query through the intelligence pipeline."""
         start_time = time.time()
@@ -175,10 +179,12 @@ class IntelligenceOrchestrator:
 
         # Check token budget for user
         user_usage = self._get_user_token_usage(user_id)
-        daily_limit = self.config.get('tokens', {}).get('daily_limit', 1000)
+        daily_limit = self.config.get("tokens", {}).get("daily_limit", 1000)
 
         if user_usage >= daily_limit:
-            raise Exception(f"Daily token limit ({daily_limit}) exceeded for user {user_id}")
+            raise Exception(
+                f"Daily token limit ({daily_limit}) exceeded for user {user_id}"
+            )
 
         # Ensure models are loaded
         await self._ensure_models_loaded()
@@ -215,7 +221,7 @@ class IntelligenceOrchestrator:
         self,
         query: str,
         user_id: str,
-        conversation_history: Optional[List[Dict[str, Any]]]
+        conversation_history: Optional[List[Dict[str, Any]]],
     ) -> QueryResult:
         """Process query using new pipeline"""
         start_time = time.time()
@@ -225,7 +231,11 @@ class IntelligenceOrchestrator:
         try:
             query_embedding = await self.embedding_engine.encode_queries(query)
             # Ensure it's a tensor (handle single query case)
-            if hasattr(query_embedding, 'dim') and query_embedding.dim() == 2 and query_embedding.size(0) == 1:
+            if (
+                hasattr(query_embedding, "dim")
+                and query_embedding.dim() == 2
+                and query_embedding.size(0) == 1
+            ):
                 query_embedding = query_embedding.squeeze(0)
         except Exception as e:
             print(f"❌ Pipeline embedding generation failed: {e}")
@@ -234,22 +244,26 @@ class IntelligenceOrchestrator:
         pipeline_results = await self.pipeline.execute(
             query=query,
             context={
-                'user_id': user_id,
-                'conversation_history': conversation_history or [],
-                'retrieval_k': self.config['rag']['retrieval_top_k'],
-                'query_embedding': query_embedding  # Add embedding to context
+                "user_id": user_id,
+                "conversation_history": conversation_history or [],
+                "retrieval_k": self.config["rag"]["retrieval_top_k"],
+                "query_embedding": query_embedding,  # Add embedding to context
             },
             components={
-                'retriever': self.retriever,
-                'context_processor': self.context_processor,
-                'llm': self._create_llm_component()
-            }
+                "retriever": self.retriever,
+                "context_processor": self.context_processor,
+                "llm": self._create_llm_component(),
+            },
         )
 
         # Extract results
-        final_response = pipeline_results['stage_results'].get('post_processing', {}).get('final_response', '')
-        generated = pipeline_results['stage_results'].get('response_generation', {})
-        built_context = pipeline_results.get('context', {}).get('built_context')
+        final_response = (
+            pipeline_results["stage_results"]
+            .get("post_processing", {})
+            .get("final_response", "")
+        )
+        generated = pipeline_results["stage_results"].get("response_generation", {})
+        built_context = pipeline_results.get("context", {}).get("built_context")
 
         processing_time = time.time() - start_time
         tokens_used = self.token_optimizer.count_tokens(query + " " + final_response)
@@ -258,23 +272,27 @@ class IntelligenceOrchestrator:
             response=final_response,
             intent="general",
             entities=[],
-            sources=built_context.sources if built_context and hasattr(built_context, 'sources') else [],
+            sources=(
+                built_context.sources
+                if built_context and hasattr(built_context, "sources")
+                else []
+            ),
             tokens_used=tokens_used,
-            confidence=generated.get('confidence', 0.75),
+            confidence=generated.get("confidence", 0.75),
             processing_time=processing_time,
             metadata={
-                'query_number': self.query_count + 1,
-                'pipeline_mode': True,
-                'stages_completed': pipeline_results.get('stages_completed', []),
-                'cache_hit': False
-            }
+                "query_number": self.query_count + 1,
+                "pipeline_mode": True,
+                "stages_completed": pipeline_results.get("stages_completed", []),
+                "cache_hit": False,
+            },
         )
 
     async def _process_legacy(
         self,
         query: str,
         user_id: str,
-        conversation_history: Optional[List[Dict[str, Any]]]
+        conversation_history: Optional[List[Dict[str, Any]]],
     ) -> QueryResult:
         """Legacy processing (original implementation)"""
         start_time = time.time()
@@ -282,11 +300,15 @@ class IntelligenceOrchestrator:
         # Stage 1: Generate query embedding
         try:
             query_embedding = await self.embedding_engine.encode_queries(query)
-            
+
             # Ensure it's a tensor (handle single query case)
-            if hasattr(query_embedding, 'dim') and query_embedding.dim() == 2 and query_embedding.size(0) == 1:
+            if (
+                hasattr(query_embedding, "dim")
+                and query_embedding.dim() == 2
+                and query_embedding.size(0) == 1
+            ):
                 query_embedding = query_embedding.squeeze(0)
-                
+
         except Exception as e:
             print(f"❌ Embedding generation failed: {e}")
             # Skip retrieval if embedding fails
@@ -304,22 +326,22 @@ class IntelligenceOrchestrator:
             query=query,
             retrieved_docs=retrieved_docs,
             conversation_history=conversation_history or [],
-            entities=[]
+            entities=[],
         )
 
         # Stage 4: Optimize context for token budget
-        remaining_tokens = self.config['tokens']['daily_limit'] - self._get_user_token_usage(user_id)
+        remaining_tokens = self.config["tokens"][
+            "daily_limit"
+        ] - self._get_user_token_usage(user_id)
         optimized_context = self.token_optimizer.optimize_context(
             query=query,
             context=processed_context.text,
-            max_tokens=min(remaining_tokens, 500)
+            max_tokens=min(remaining_tokens, 500),
         )
 
         # Stage 5: Build response
         response = await self._generate_response_with_context(
-            query,
-            optimized_context,
-            conversation_history
+            query, optimized_context, conversation_history
         )
 
         # Stage 6: Calculate metrics
@@ -336,17 +358,19 @@ class IntelligenceOrchestrator:
             confidence=0.75,
             processing_time=processing_time,
             metadata={
-                'query_number': self.query_count + 1,
-                'total_docs_retrieved': len(retrieved_docs),
-                'context_optimized': len(processed_context.text) > len(optimized_context),
-                'cache_hit': False
-            }
+                "query_number": self.query_count + 1,
+                "total_docs_retrieved": len(retrieved_docs),
+                "context_optimized": len(processed_context.text)
+                > len(optimized_context),
+                "cache_hit": False,
+            },
         )
 
         return result
 
     def _create_llm_component(self):
         """Create LLM component wrapper for pipeline"""
+
         class LLMComponent:
             def __init__(self, orchestrator):
                 self.orchestrator = orchestrator
@@ -356,9 +380,11 @@ class IntelligenceOrchestrator:
                     query, context, []
                 )
                 return {
-                    'text': response,
-                    'confidence': 0.75,
-                    'tokens_used': self.orchestrator.token_optimizer.count_tokens(response)
+                    "text": response,
+                    "confidence": 0.75,
+                    "tokens_used": self.orchestrator.token_optimizer.count_tokens(
+                        response
+                    ),
                 }
 
         return LLMComponent(self)
@@ -375,9 +401,7 @@ class IntelligenceOrchestrator:
         self.user_token_usage[user_id] += tokens
 
     async def _retrieve_context(
-        self,
-        query: str,
-        query_embedding: torch.Tensor
+        self, query: str, query_embedding: torch.Tensor
     ) -> List[Dict[str, Any]]:
         """
         Retrieve relevant context using RAG.
@@ -387,26 +411,23 @@ class IntelligenceOrchestrator:
 
         try:
             # Validate embedding is actually a tensor
-            if not hasattr(query_embedding, 'cpu'):
-                print(f"❌ Invalid embedding type - expected tensor, got {type(query_embedding)}")
+            if not hasattr(query_embedding, "cpu"):
+                print(
+                    f"❌ Invalid embedding type - expected tensor, got {type(query_embedding)}"
+                )
                 return []
-            
+
             # Retrieve documents
-            rag_config = self.config['rag']
-            top_k = rag_config['retrieval_top_k']
+            rag_config = self.config["rag"]
+            top_k = rag_config["retrieval_top_k"]
 
             documents = await self.retriever.retrieve(
-                query_embedding=query_embedding,
-                top_k=top_k
+                query_embedding=query_embedding, top_k=top_k
             )
 
             # Convert to dict format
             return [
-                {
-                    'content': doc.content,
-                    'score': doc.score,
-                    'metadata': doc.metadata
-                }
+                {"content": doc.content, "score": doc.score, "metadata": doc.metadata}
                 for doc in documents
             ]
 
@@ -415,10 +436,7 @@ class IntelligenceOrchestrator:
             return []
 
     async def _generate_response_with_context(
-        self,
-        query: str,
-        context_text: str,
-        history: Optional[List[Dict[str, Any]]]
+        self, query: str, context_text: str, history: Optional[List[Dict[str, Any]]]
     ) -> str:
         """
         Generate response using Ollama LLM with optimized context string.
@@ -439,7 +457,9 @@ Keep responses informative but concise unless asked for details."""
                     history_text += f"{role}: {content}\n"
 
             # Build full prompt
-            context_section = f"\n\nRelevant context:\n{context_text}" if context_text else ""
+            context_section = (
+                f"\n\nRelevant context:\n{context_text}" if context_text else ""
+            )
             full_prompt = f"{system_prompt}{context_section}{history_text}\n\nUser: {query}\n\nCappy:"
 
             # Call Ollama API
@@ -449,12 +469,8 @@ Keep responses informative but concise unless asked for details."""
                     "model": self.ollama_model,
                     "prompt": full_prompt,
                     "stream": False,
-                    "options": {
-                        "temperature": 0.7,
-                        "top_p": 0.9,
-                        "max_tokens": 500
-                    }
-                }
+                    "options": {"temperature": 0.7, "top_p": 0.9, "max_tokens": 500},
+                },
             )
 
             if response.status_code == 200:
@@ -473,7 +489,7 @@ Keep responses informative but concise unless asked for details."""
         self,
         query: str,
         context: List[Dict[str, Any]],
-        history: Optional[List[Dict[str, Any]]]
+        history: Optional[List[Dict[str, Any]]],
     ) -> str:
         """
         Generate response using Ollama LLM with RAG context (legacy method).
@@ -483,8 +499,8 @@ Keep responses informative but concise unless asked for details."""
         if context and len(context) > 0:
             context_parts = []
             for doc in context[:3]:  # Top 3 most relevant
-                content = doc.get('content', '')
-                score = doc.get('score', 0)
+                content = doc.get("content", "")
+                score = doc.get("score", 0)
                 if content:
                     context_parts.append(f"- {content} (relevance: {score:.2f})")
             if context_parts:
@@ -496,7 +512,7 @@ Keep responses informative but concise unless asked for details."""
         """Fallback response when Ollama is unavailable"""
         if context and len(context) > 0:
             # Use retrieved context
-            top_doc = context[0].get('content', '')
+            top_doc = context[0].get("content", "")
             return f"Based on available information: {top_doc}\n\n(Note: Ollama LLM is currently unavailable, showing retrieved context only)"
         else:
             return f"I understand your query: '{query}'. However, I'm currently having trouble connecting to my AI engine. Please ensure Ollama is running at {self.ollama_base_url}"
@@ -509,32 +525,29 @@ Keep responses informative but concise unless asked for details."""
     async def get_statistics(self) -> Dict[str, Any]:
         """Get orchestrator statistics"""
         return {
-            'total_queries': self.query_count,
-            'total_tokens_used': self.total_tokens,
-            'avg_tokens_per_query': (
+            "total_queries": self.query_count,
+            "total_tokens_used": self.total_tokens,
+            "avg_tokens_per_query": (
                 self.total_tokens / self.query_count if self.query_count > 0 else 0
             ),
-            'models_loaded': {
-                'embedding': self.embedding_engine is not None
+            "models_loaded": {"embedding": self.embedding_engine is not None},
+            "pipeline_enabled": self.use_pipeline,
+            "components_loaded": {
+                "token_optimizer": True,
+                "context_processor": True,
+                "feature_engineer": True,
+                "model_registry": True,
+                "pipeline": self.use_pipeline,
             },
-            'pipeline_enabled': self.use_pipeline,
-            'components_loaded': {
-                'token_optimizer': True,
-                'context_processor': True,
-                'feature_engineer': True,
-                'model_registry': True,
-                'pipeline': self.use_pipeline
-            }
         }
 
     def get_user_token_stats(self, user_id: str) -> Dict[str, Any]:
         """Get detailed token statistics for a user"""
         usage = self._get_user_token_usage(user_id)
-        daily_limit = self.config.get('tokens', {}).get('daily_limit', 1000)
+        daily_limit = self.config.get("tokens", {}).get("daily_limit", 1000)
 
         return self.token_optimizer.calculate_daily_usage(
-            user_id=user_id,
-            usage_history=[{'tokens': usage}]
+            user_id=user_id, usage_history=[{"tokens": usage}]
         )
 
     async def shutdown(self):

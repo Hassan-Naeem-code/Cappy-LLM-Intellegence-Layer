@@ -16,19 +16,20 @@ Version: 1.0
 """
 
 import json
-import sqlite3
-from pathlib import Path
-from datetime import datetime
-from typing import Dict, Any, List, Optional, Tuple
-from dataclasses import dataclass, asdict
 import logging
+import sqlite3
+from dataclasses import asdict, dataclass
+from datetime import datetime
 from enum import Enum
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
 
 class FeedbackType(Enum):
     """Types of user feedback"""
+
     THUMBS_UP = "thumbs_up"
     THUMBS_DOWN = "thumbs_down"
     RATING = "rating"  # 1-5 stars
@@ -40,6 +41,7 @@ class FeedbackType(Enum):
 @dataclass
 class FeedbackEntry:
     """Container for a feedback entry"""
+
     feedback_id: str
     timestamp: str
     query: str
@@ -56,9 +58,7 @@ class FeedbackCollector:
     """Collects and stores user feedback for continuous learning"""
 
     def __init__(
-        self,
-        storage_path: str = "data/feedback.db",
-        enable_privacy_mode: bool = True
+        self, storage_path: str = "data/feedback.db", enable_privacy_mode: bool = True
     ):
         """
         Initialize feedback collector.
@@ -82,7 +82,8 @@ class FeedbackCollector:
         cursor = conn.cursor()
 
         # Create feedback table
-        cursor.execute('''
+        cursor.execute(
+            """
             CREATE TABLE IF NOT EXISTS feedback (
                 feedback_id TEXT PRIMARY KEY,
                 timestamp TEXT NOT NULL,
@@ -95,10 +96,12 @@ class FeedbackCollector:
                 context TEXT,
                 metadata TEXT
             )
-        ''')
+        """
+        )
 
         # Create metrics table
-        cursor.execute('''
+        cursor.execute(
+            """
             CREATE TABLE IF NOT EXISTS metrics (
                 metric_id TEXT PRIMARY KEY,
                 timestamp TEXT NOT NULL,
@@ -106,10 +109,12 @@ class FeedbackCollector:
                 metric_value REAL NOT NULL,
                 context TEXT
             )
-        ''')
+        """
+        )
 
         # Create query_logs table for retraining
-        cursor.execute('''
+        cursor.execute(
+            """
             CREATE TABLE IF NOT EXISTS query_logs (
                 log_id TEXT PRIMARY KEY,
                 timestamp TEXT NOT NULL,
@@ -120,7 +125,8 @@ class FeedbackCollector:
                 success BOOLEAN,
                 metadata TEXT
             )
-        ''')
+        """
+        )
 
         conn.commit()
         conn.close()
@@ -136,7 +142,7 @@ class FeedbackCollector:
         user_id: Optional[str] = None,
         session_id: Optional[str] = None,
         context: Optional[Dict[str, Any]] = None,
-        metadata: Optional[Dict[str, Any]] = None
+        metadata: Optional[Dict[str, Any]] = None,
     ) -> str:
         """
         Add user feedback.
@@ -172,7 +178,7 @@ class FeedbackCollector:
             user_id=user_id,
             session_id=session_id,
             context=context,
-            metadata=metadata
+            metadata=metadata,
         )
 
         # Store in database
@@ -189,7 +195,7 @@ class FeedbackCollector:
         success: bool = True,
         user_id: Optional[str] = None,
         session_id: Optional[str] = None,
-        metadata: Optional[Dict[str, Any]] = None
+        metadata: Optional[Dict[str, Any]] = None,
     ) -> str:
         """
         Log query-response pair for retraining.
@@ -214,20 +220,23 @@ class FeedbackCollector:
         conn = sqlite3.connect(self.storage_path)
         cursor = conn.cursor()
 
-        cursor.execute('''
+        cursor.execute(
+            """
             INSERT INTO query_logs
             (log_id, timestamp, query, response, user_id, session_id, success, metadata)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        ''', (
-            log_id,
-            datetime.now().isoformat(),
-            query,
-            response,
-            user_id,
-            session_id,
-            success,
-            json.dumps(metadata) if metadata else None
-        ))
+        """,
+            (
+                log_id,
+                datetime.now().isoformat(),
+                query,
+                response,
+                user_id,
+                session_id,
+                success,
+                json.dumps(metadata) if metadata else None,
+            ),
+        )
 
         conn.commit()
         conn.close()
@@ -238,7 +247,7 @@ class FeedbackCollector:
         self,
         metric_name: str,
         metric_value: float,
-        context: Optional[Dict[str, Any]] = None
+        context: Optional[Dict[str, Any]] = None,
     ):
         """
         Record performance metric.
@@ -253,17 +262,20 @@ class FeedbackCollector:
         conn = sqlite3.connect(self.storage_path)
         cursor = conn.cursor()
 
-        cursor.execute('''
+        cursor.execute(
+            """
             INSERT INTO metrics
             (metric_id, timestamp, metric_name, metric_value, context)
             VALUES (?, ?, ?, ?, ?)
-        ''', (
-            metric_id,
-            datetime.now().isoformat(),
-            metric_name,
-            metric_value,
-            json.dumps(context) if context else None
-        ))
+        """,
+            (
+                metric_id,
+                datetime.now().isoformat(),
+                metric_name,
+                metric_value,
+                json.dumps(context) if context else None,
+            ),
+        )
 
         conn.commit()
         conn.close()
@@ -273,7 +285,7 @@ class FeedbackCollector:
         feedback_type: Optional[FeedbackType] = None,
         start_date: Optional[str] = None,
         end_date: Optional[str] = None,
-        limit: int = 100
+        limit: int = 100,
     ) -> List[FeedbackEntry]:
         """
         Retrieve feedback entries.
@@ -325,7 +337,7 @@ class FeedbackCollector:
                 user_id=row[6],
                 session_id=row[7],
                 context=json.loads(row[8]) if row[8] else None,
-                metadata=json.loads(row[9]) if row[9] else None
+                metadata=json.loads(row[9]) if row[9] else None,
             )
             entries.append(entry)
 
@@ -335,7 +347,7 @@ class FeedbackCollector:
         self,
         include_positive_only: bool = False,
         min_rating: Optional[int] = None,
-        limit: int = 1000
+        limit: int = 1000,
     ) -> List[Dict[str, str]]:
         """
         Get query-response pairs for retraining.
@@ -362,7 +374,7 @@ class FeedbackCollector:
 
             if include_positive_only:
                 query += " AND (feedback_type = ? OR (feedback_type = ? AND CAST(feedback_value AS INTEGER) >= ?))"
-                params.extend(['thumbs_up', 'rating', min_rating or 4])
+                params.extend(["thumbs_up", "rating", min_rating or 4])
 
             query += " ORDER BY timestamp DESC LIMIT ?"
             params.append(limit)
@@ -370,25 +382,22 @@ class FeedbackCollector:
             cursor.execute(query, params)
             rows = cursor.fetchall()
 
-            training_data = [
-                {'query': row[0], 'response': row[1]}
-                for row in rows
-            ]
+            training_data = [{"query": row[0], "response": row[1]} for row in rows]
         else:
             # Get from query logs
-            cursor.execute('''
+            cursor.execute(
+                """
                 SELECT query, response
                 FROM query_logs
                 WHERE success = 1
                 ORDER BY timestamp DESC
                 LIMIT ?
-            ''', (limit,))
+            """,
+                (limit,),
+            )
             rows = cursor.fetchall()
 
-            training_data = [
-                {'query': row[0], 'response': row[1]}
-                for row in rows
-            ]
+            training_data = [{"query": row[0], "response": row[1]} for row in rows]
 
         conn.close()
 
@@ -410,47 +419,49 @@ class FeedbackCollector:
 
         # Total feedback count
         cursor.execute("SELECT COUNT(*) FROM feedback")
-        stats['total_feedback'] = cursor.fetchone()[0]
+        stats["total_feedback"] = cursor.fetchone()[0]
 
         # Feedback by type
-        cursor.execute('''
+        cursor.execute(
+            """
             SELECT feedback_type, COUNT(*)
             FROM feedback
             GROUP BY feedback_type
-        ''')
-        stats['by_type'] = dict(cursor.fetchall())
+        """
+        )
+        stats["by_type"] = dict(cursor.fetchall())
 
         # Average rating
-        cursor.execute('''
+        cursor.execute(
+            """
             SELECT AVG(CAST(feedback_value AS REAL))
             FROM feedback
             WHERE feedback_type = 'rating'
-        ''')
+        """
+        )
         avg_rating = cursor.fetchone()[0]
-        stats['average_rating'] = float(avg_rating) if avg_rating else 0.0
+        stats["average_rating"] = float(avg_rating) if avg_rating else 0.0
 
         # Total queries logged
         cursor.execute("SELECT COUNT(*) FROM query_logs")
-        stats['total_queries'] = cursor.fetchone()[0]
+        stats["total_queries"] = cursor.fetchone()[0]
 
         # Success rate
-        cursor.execute('''
+        cursor.execute(
+            """
             SELECT
                 SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) * 1.0 / COUNT(*) * 100
             FROM query_logs
-        ''')
+        """
+        )
         success_rate = cursor.fetchone()[0]
-        stats['success_rate'] = float(success_rate) if success_rate else 0.0
+        stats["success_rate"] = float(success_rate) if success_rate else 0.0
 
         conn.close()
 
         return stats
 
-    def export_for_retraining(
-        self,
-        output_path: str,
-        format: str = 'jsonl'
-    ):
+    def export_for_retraining(self, output_path: str, format: str = "jsonl"):
         """
         Export data for retraining.
 
@@ -463,17 +474,18 @@ class FeedbackCollector:
         output_path = Path(output_path)
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
-        if format == 'jsonl':
-            with open(output_path, 'w') as f:
+        if format == "jsonl":
+            with open(output_path, "w") as f:
                 for item in training_data:
-                    f.write(json.dumps(item) + '\n')
-        elif format == 'json':
-            with open(output_path, 'w') as f:
+                    f.write(json.dumps(item) + "\n")
+        elif format == "json":
+            with open(output_path, "w") as f:
                 json.dump(training_data, f, indent=2)
-        elif format == 'csv':
+        elif format == "csv":
             import csv
-            with open(output_path, 'w', newline='') as f:
-                writer = csv.DictWriter(f, fieldnames=['query', 'response'])
+
+            with open(output_path, "w", newline="") as f:
+                writer = csv.DictWriter(f, fieldnames=["query", "response"])
                 writer.writeheader()
                 writer.writerows(training_data)
 
@@ -484,23 +496,26 @@ class FeedbackCollector:
         conn = sqlite3.connect(self.storage_path)
         cursor = conn.cursor()
 
-        cursor.execute('''
+        cursor.execute(
+            """
             INSERT INTO feedback
             (feedback_id, timestamp, query, response, feedback_type,
              feedback_value, user_id, session_id, context, metadata)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ''', (
-            entry.feedback_id,
-            entry.timestamp,
-            entry.query,
-            entry.response,
-            entry.feedback_type,
-            json.dumps(entry.feedback_value),
-            entry.user_id,
-            entry.session_id,
-            json.dumps(entry.context) if entry.context else None,
-            json.dumps(entry.metadata) if entry.metadata else None
-        ))
+        """,
+            (
+                entry.feedback_id,
+                entry.timestamp,
+                entry.query,
+                entry.response,
+                entry.feedback_type,
+                json.dumps(entry.feedback_value),
+                entry.user_id,
+                entry.session_id,
+                json.dumps(entry.context) if entry.context else None,
+                json.dumps(entry.metadata) if entry.metadata else None,
+            ),
+        )
 
         conn.commit()
         conn.close()
@@ -508,12 +523,12 @@ class FeedbackCollector:
     def _anonymize_user_id(self, user_id: str) -> str:
         """Anonymize user ID for privacy"""
         import hashlib
+
         return hashlib.sha256(user_id.encode()).hexdigest()[:16]
 
 
 def create_feedback_collector(
-    storage_path: str = "data/feedback.db",
-    enable_privacy_mode: bool = True
+    storage_path: str = "data/feedback.db", enable_privacy_mode: bool = True
 ) -> FeedbackCollector:
     """
     Factory function to create feedback collector.

@@ -15,15 +15,16 @@ Author: Cappy Intelligence Layer
 Version: 1.0
 """
 
+import json
+import logging
+from collections import deque
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
 import torch
 import torch.nn as nn
-from torch.utils.data import Dataset, DataLoader
-from typing import Dict, Any, List, Optional, Tuple
-from pathlib import Path
-from datetime import datetime, timedelta
-from collections import deque
-import logging
-import json
+from torch.utils.data import DataLoader, Dataset
 
 from .feedback_collector import FeedbackCollector
 
@@ -52,12 +53,14 @@ class ReplayBuffer:
             response: System response
             reward: Feedback reward (-1 to 1)
         """
-        self.buffer.append({
-            'query': query,
-            'response': response,
-            'reward': reward,
-            'timestamp': datetime.now().isoformat()
-        })
+        self.buffer.append(
+            {
+                "query": query,
+                "response": response,
+                "reward": reward,
+                "timestamp": datetime.now().isoformat(),
+            }
+        )
 
     def sample(self, batch_size: int) -> List[Dict[str, Any]]:
         """
@@ -70,6 +73,7 @@ class ReplayBuffer:
             List of experiences
         """
         import random
+
         return random.sample(list(self.buffer), min(batch_size, len(self.buffer)))
 
     def __len__(self) -> int:
@@ -83,7 +87,7 @@ class OnlineLearner:
         self,
         model: Optional[nn.Module] = None,
         feedback_collector: Optional[FeedbackCollector] = None,
-        config: Optional[Dict[str, Any]] = None
+        config: Optional[Dict[str, Any]] = None,
     ):
         """
         Initialize online learner.
@@ -98,11 +102,17 @@ class OnlineLearner:
         self.feedback_collector = feedback_collector
 
         # Online learning parameters
-        self.learning_rate = self.config.get('learning_rate', 1e-5)  # Low LR for stability
-        self.batch_size = self.config.get('batch_size', 16)
-        self.replay_buffer_size = self.config.get('replay_buffer_size', 10000)
-        self.update_frequency = self.config.get('update_frequency', 100)  # Update every N samples
-        self.retrain_threshold = self.config.get('retrain_threshold', 1000)  # Full retrain threshold
+        self.learning_rate = self.config.get(
+            "learning_rate", 1e-5
+        )  # Low LR for stability
+        self.batch_size = self.config.get("batch_size", 16)
+        self.replay_buffer_size = self.config.get("replay_buffer_size", 10000)
+        self.update_frequency = self.config.get(
+            "update_frequency", 100
+        )  # Update every N samples
+        self.retrain_threshold = self.config.get(
+            "retrain_threshold", 1000
+        )  # Full retrain threshold
 
         # Initialize replay buffer
         self.replay_buffer = ReplayBuffer(self.replay_buffer_size)
@@ -114,17 +124,15 @@ class OnlineLearner:
         self.model_version = 1
 
         # Model versioning
-        self.checkpoint_dir = Path(self.config.get('checkpoint_dir', 'checkpoints/online'))
+        self.checkpoint_dir = Path(
+            self.config.get("checkpoint_dir", "checkpoints/online")
+        )
         self.checkpoint_dir.mkdir(parents=True, exist_ok=True)
 
         logger.info(f"OnlineLearner initialized (update_freq={self.update_frequency})")
 
     def process_feedback(
-        self,
-        query: str,
-        response: str,
-        feedback_type: str,
-        feedback_value: Any
+        self, query: str, response: str, feedback_type: str, feedback_value: Any
     ):
         """
         Process user feedback for online learning.
@@ -180,7 +188,7 @@ class OnlineLearner:
 
             # Save checkpoint periodically
             if self.updates_performed % 10 == 0:
-                self._save_checkpoint('incremental')
+                self._save_checkpoint("incremental")
 
         except Exception as e:
             logger.error(f"Incremental update failed: {e}")
@@ -197,9 +205,7 @@ class OnlineLearner:
 
         # Get training data from feedback collector
         training_data = self.feedback_collector.get_training_data(
-            include_positive_only=True,
-            min_rating=4,
-            limit=5000
+            include_positive_only=True, min_rating=4, limit=5000
         )
 
         if len(training_data) < 100:
@@ -207,8 +213,11 @@ class OnlineLearner:
             return
 
         # Export for retraining
-        export_path = self.checkpoint_dir / f"retrain_data_{datetime.now().strftime('%Y%m%d_%H%M%S')}.jsonl"
-        self.feedback_collector.export_for_retraining(export_path, format='jsonl')
+        export_path = (
+            self.checkpoint_dir
+            / f"retrain_data_{datetime.now().strftime('%Y%m%d_%H%M%S')}.jsonl"
+        )
+        self.feedback_collector.export_for_retraining(export_path, format="jsonl")
 
         logger.info(f"Retraining data exported to {export_path}")
 
@@ -229,12 +238,12 @@ class OnlineLearner:
         stats = self.feedback_collector.get_statistics()
 
         metrics = {
-            'success_rate': stats.get('success_rate', 0.0),
-            'average_rating': stats.get('average_rating', 0.0),
-            'total_feedback': stats.get('total_feedback', 0),
-            'samples_processed': self.samples_processed,
-            'updates_performed': self.updates_performed,
-            'model_version': self.model_version
+            "success_rate": stats.get("success_rate", 0.0),
+            "average_rating": stats.get("average_rating", 0.0),
+            "total_feedback": stats.get("total_feedback", 0),
+            "samples_processed": self.samples_processed,
+            "updates_performed": self.updates_performed,
+            "model_version": self.model_version,
         }
 
         logger.info(f"Model evaluation: {metrics}")
@@ -258,8 +267,10 @@ class OnlineLearner:
         metrics = self.evaluate_model()
 
         # Simple heuristic: high success rate and positive ratings
-        if (metrics.get('success_rate', 0) > 85 and
-            metrics.get('average_rating', 0) > 4.0):
+        if (
+            metrics.get("success_rate", 0) > 85
+            and metrics.get("average_rating", 0) > 4.0
+        ):
             return True
 
         return False
@@ -297,21 +308,21 @@ class OnlineLearner:
         Returns:
             Reward in range [-1, 1]
         """
-        if feedback_type == 'thumbs_up':
+        if feedback_type == "thumbs_up":
             return 1.0
-        elif feedback_type == 'thumbs_down':
+        elif feedback_type == "thumbs_down":
             return -1.0
-        elif feedback_type == 'rating':
+        elif feedback_type == "rating":
             # Convert 1-5 rating to -1 to 1 scale
             rating = float(feedback_value)
             return (rating - 3.0) / 2.0  # 5->1.0, 3->0.0, 1->-1.0
-        elif feedback_type == 'correction':
+        elif feedback_type == "correction":
             # Correction implies current response was wrong
             return -0.5
         else:
             return 0.0
 
-    def _save_checkpoint(self, checkpoint_type: str = 'incremental'):
+    def _save_checkpoint(self, checkpoint_type: str = "incremental"):
         """
         Save model checkpoint.
 
@@ -322,16 +333,18 @@ class OnlineLearner:
             return
 
         checkpoint_path = (
-            self.checkpoint_dir /
-            f"{checkpoint_type}_v{self.model_version}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pt"
+            self.checkpoint_dir
+            / f"{checkpoint_type}_v{self.model_version}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pt"
         )
 
         checkpoint = {
-            'model_state_dict': self.model.state_dict() if hasattr(self.model, 'state_dict') else None,
-            'model_version': self.model_version,
-            'samples_processed': self.samples_processed,
-            'updates_performed': self.updates_performed,
-            'timestamp': datetime.now().isoformat()
+            "model_state_dict": (
+                self.model.state_dict() if hasattr(self.model, "state_dict") else None
+            ),
+            "model_version": self.model_version,
+            "samples_processed": self.samples_processed,
+            "updates_performed": self.updates_performed,
+            "timestamp": datetime.now().isoformat(),
         }
 
         torch.save(checkpoint, checkpoint_path)
@@ -340,16 +353,16 @@ class OnlineLearner:
     def _log_retraining_event(self, num_samples: int):
         """Log retraining event"""
         event = {
-            'event': 'retraining_triggered',
-            'timestamp': datetime.now().isoformat(),
-            'num_samples': num_samples,
-            'samples_processed': self.samples_processed,
-            'model_version': self.model_version
+            "event": "retraining_triggered",
+            "timestamp": datetime.now().isoformat(),
+            "num_samples": num_samples,
+            "samples_processed": self.samples_processed,
+            "model_version": self.model_version,
         }
 
-        log_path = self.checkpoint_dir / 'retraining_events.jsonl'
-        with open(log_path, 'a') as f:
-            f.write(json.dumps(event) + '\n')
+        log_path = self.checkpoint_dir / "retraining_events.jsonl"
+        with open(log_path, "a") as f:
+            f.write(json.dumps(event) + "\n")
 
     def get_stats(self) -> Dict[str, Any]:
         """
@@ -359,19 +372,21 @@ class OnlineLearner:
             Statistics dictionary
         """
         return {
-            'samples_processed': self.samples_processed,
-            'updates_performed': self.updates_performed,
-            'replay_buffer_size': len(self.replay_buffer),
-            'model_version': self.model_version,
-            'last_update': self.last_update_time.isoformat(),
-            'time_since_update': (datetime.now() - self.last_update_time).total_seconds()
+            "samples_processed": self.samples_processed,
+            "updates_performed": self.updates_performed,
+            "replay_buffer_size": len(self.replay_buffer),
+            "model_version": self.model_version,
+            "last_update": self.last_update_time.isoformat(),
+            "time_since_update": (
+                datetime.now() - self.last_update_time
+            ).total_seconds(),
         }
 
 
 def create_online_learner(
     model: Optional[nn.Module] = None,
     feedback_collector: Optional[FeedbackCollector] = None,
-    config: Optional[Dict[str, Any]] = None
+    config: Optional[Dict[str, Any]] = None,
 ) -> OnlineLearner:
     """
     Factory function to create online learner.

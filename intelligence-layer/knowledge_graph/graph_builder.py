@@ -15,13 +15,13 @@ Version: 1.0
 """
 
 import json
-from typing import Dict, Any, List, Optional, Set, Tuple
-from pathlib import Path
-from dataclasses import dataclass, asdict
-from collections import defaultdict
 import logging
+from collections import defaultdict
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Set, Tuple
 
-from .entity_extractor import Entity, Relationship, EntityType, RelationType
+from .entity_extractor import Entity, EntityType, Relationship, RelationType
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +29,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class GraphNode:
     """Node in knowledge graph"""
+
     id: str  # Unique identifier
     text: str  # Display text
     type: str  # Entity type
@@ -39,6 +40,7 @@ class GraphNode:
 @dataclass
 class GraphEdge:
     """Edge in knowledge graph"""
+
     source_id: str  # Source node ID
     target_id: str  # Target node ID
     relation: str  # Relation type
@@ -64,7 +66,7 @@ class KnowledgeGraph:
         text: str,
         entity_type: str,
         properties: Optional[Dict[str, Any]] = None,
-        confidence: float = 1.0
+        confidence: float = 1.0,
     ) -> str:
         """
         Add node to graph.
@@ -90,7 +92,7 @@ class KnowledgeGraph:
             text=text,
             type=entity_type,
             properties=properties or {},
-            confidence=confidence
+            confidence=confidence,
         )
 
         self.nodes[node_id] = node
@@ -104,7 +106,7 @@ class KnowledgeGraph:
         target_text: str,
         relation: str,
         properties: Optional[Dict[str, Any]] = None,
-        confidence: float = 1.0
+        confidence: float = 1.0,
     ):
         """
         Add edge to graph.
@@ -121,7 +123,9 @@ class KnowledgeGraph:
         target_id = self.node_text_to_id.get(target_text.lower())
 
         if not source_id or not target_id:
-            logger.warning(f"Cannot add edge: nodes not found ({source_text} -> {target_text})")
+            logger.warning(
+                f"Cannot add edge: nodes not found ({source_text} -> {target_text})"
+            )
             return
 
         # Create edge
@@ -130,7 +134,7 @@ class KnowledgeGraph:
             target_id=target_id,
             relation=relation,
             properties=properties or {},
-            confidence=confidence
+            confidence=confidence,
         )
 
         self.edges.append(edge)
@@ -146,7 +150,9 @@ class KnowledgeGraph:
         node_id = self.node_text_to_id.get(text.lower())
         return self.nodes.get(node_id) if node_id else None
 
-    def get_neighbors(self, node_id: str, direction: str = 'outgoing') -> List[GraphNode]:
+    def get_neighbors(
+        self, node_id: str, direction: str = "outgoing"
+    ) -> List[GraphNode]:
         """
         Get neighboring nodes.
 
@@ -159,13 +165,13 @@ class KnowledgeGraph:
         """
         neighbors = []
 
-        if direction in ['outgoing', 'both']:
+        if direction in ["outgoing", "both"]:
             for edge in self.outgoing.get(node_id, []):
                 neighbor = self.nodes.get(edge.target_id)
                 if neighbor:
                     neighbors.append(neighbor)
 
-        if direction in ['incoming', 'both']:
+        if direction in ["incoming", "both"]:
             for edge in self.incoming.get(node_id, []):
                 neighbor = self.nodes.get(edge.source_id)
                 if neighbor:
@@ -174,10 +180,7 @@ class KnowledgeGraph:
         return neighbors
 
     def get_related_nodes(
-        self,
-        node_id: str,
-        relation: Optional[str] = None,
-        max_hops: int = 1
+        self, node_id: str, relation: Optional[str] = None, max_hops: int = 1
     ) -> List[GraphNode]:
         """
         Get nodes related to a given node.
@@ -230,10 +233,7 @@ class KnowledgeGraph:
         return related
 
     def find_paths(
-        self,
-        source_id: str,
-        target_id: str,
-        max_length: int = 3
+        self, source_id: str, target_id: str, max_length: int = 3
     ) -> List[List[str]]:
         """
         Find paths between two nodes.
@@ -271,8 +271,8 @@ class KnowledgeGraph:
     def to_dict(self) -> Dict[str, Any]:
         """Export graph to dictionary"""
         return {
-            'nodes': [asdict(node) for node in self.nodes.values()],
-            'edges': [asdict(edge) for edge in self.edges]
+            "nodes": [asdict(node) for node in self.nodes.values()],
+            "edges": [asdict(edge) for edge in self.edges],
         }
 
     def from_dict(self, data: Dict[str, Any]):
@@ -284,13 +284,13 @@ class KnowledgeGraph:
         self.incoming.clear()
 
         # Load nodes
-        for node_data in data.get('nodes', []):
+        for node_data in data.get("nodes", []):
             node = GraphNode(**node_data)
             self.nodes[node.id] = node
             self.node_text_to_id[node.text.lower()] = node.id
 
         # Load edges
-        for edge_data in data.get('edges', []):
+        for edge_data in data.get("edges", []):
             edge = GraphEdge(**edge_data)
             self.edges.append(edge)
             self.outgoing[edge.source_id].append(edge)
@@ -299,10 +299,10 @@ class KnowledgeGraph:
     def get_stats(self) -> Dict[str, Any]:
         """Get graph statistics"""
         return {
-            'num_nodes': len(self.nodes),
-            'num_edges': len(self.edges),
-            'node_types': self._count_by_type(),
-            'avg_degree': self._average_degree()
+            "num_nodes": len(self.nodes),
+            "num_edges": len(self.edges),
+            "node_types": self._count_by_type(),
+            "avg_degree": self._average_degree(),
         }
 
     def _count_by_type(self) -> Dict[str, int]:
@@ -341,9 +341,7 @@ class GraphBuilder:
         logger.info("GraphBuilder initialized")
 
     def build_from_entities_and_relations(
-        self,
-        entities: List[Entity],
-        relationships: List[Relationship]
+        self, entities: List[Entity], relationships: List[Relationship]
     ) -> KnowledgeGraph:
         """
         Build knowledge graph from entities and relationships.
@@ -361,10 +359,10 @@ class GraphBuilder:
                 text=entity.text,
                 entity_type=entity.type.value,
                 properties={
-                    'canonical_form': entity.canonical_form,
-                    'metadata': entity.metadata
+                    "canonical_form": entity.canonical_form,
+                    "metadata": entity.metadata,
                 },
-                confidence=entity.confidence
+                confidence=entity.confidence,
             )
 
         # Add relationships as edges
@@ -373,11 +371,8 @@ class GraphBuilder:
                 source_text=rel.source,
                 target_text=rel.target,
                 relation=rel.relation.value,
-                properties={
-                    'context': rel.context,
-                    'metadata': rel.metadata
-                },
-                confidence=rel.confidence
+                properties={"context": rel.context, "metadata": rel.metadata},
+                confidence=rel.confidence,
             )
 
         logger.info(
@@ -387,11 +382,7 @@ class GraphBuilder:
 
         return self.graph
 
-    def build_from_text(
-        self,
-        text: str,
-        entity_extractor
-    ) -> KnowledgeGraph:
+    def build_from_text(self, text: str, entity_extractor) -> KnowledgeGraph:
         """
         Build knowledge graph from text.
 
@@ -426,9 +417,9 @@ class GraphBuilder:
         for edge in other_graph.edges:
             # Check if edge already exists
             exists = any(
-                e.source_id == edge.source_id and
-                e.target_id == edge.target_id and
-                e.relation == edge.relation
+                e.source_id == edge.source_id
+                and e.target_id == edge.target_id
+                and e.relation == edge.relation
                 for e in self.graph.edges
             )
 
@@ -447,7 +438,7 @@ class GraphBuilder:
         path = Path(file_path)
         path.parent.mkdir(parents=True, exist_ok=True)
 
-        with open(path, 'w') as f:
+        with open(path, "w") as f:
             json.dump(self.graph.to_dict(), f, indent=2)
 
         logger.info(f"Graph saved to {file_path}")
@@ -459,18 +450,14 @@ class GraphBuilder:
         Args:
             file_path: Path to load from
         """
-        with open(file_path, 'r') as f:
+        with open(file_path, "r") as f:
             data = json.load(f)
 
         self.graph.from_dict(data)
 
         logger.info(f"Graph loaded from {file_path}")
 
-    def query_graph(
-        self,
-        query_text: str,
-        max_results: int = 10
-    ) -> List[GraphNode]:
+    def query_graph(self, query_text: str, max_results: int = 10) -> List[GraphNode]:
         """
         Query graph for relevant nodes.
 
@@ -495,11 +482,7 @@ class GraphBuilder:
 
         return matches[:max_results]
 
-    def get_subgraph(
-        self,
-        center_node_id: str,
-        max_hops: int = 2
-    ) -> KnowledgeGraph:
+    def get_subgraph(self, center_node_id: str, max_hops: int = 2) -> KnowledgeGraph:
         """
         Extract subgraph around a node.
 

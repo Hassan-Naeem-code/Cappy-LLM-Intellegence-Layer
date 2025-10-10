@@ -2,11 +2,12 @@
 Custom attention mechanisms for enhanced intelligence processing
 """
 
+import math
+from typing import List, Optional
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-import math
-from typing import Optional, List
 
 
 class MultiHeadCrossAttention(nn.Module):
@@ -15,12 +16,7 @@ class MultiHeadCrossAttention(nn.Module):
     Allows the query to attend to retrieved context.
     """
 
-    def __init__(
-        self,
-        d_model: int,
-        num_heads: int,
-        dropout: float = 0.1
-    ):
+    def __init__(self, d_model: int, num_heads: int, dropout: float = 0.1):
         """
         Initialize cross-attention layer.
 
@@ -51,7 +47,7 @@ class MultiHeadCrossAttention(nn.Module):
         self,
         query: torch.Tensor,
         context: torch.Tensor,
-        mask: Optional[torch.Tensor] = None
+        mask: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
         """
         Forward pass for cross-attention.
@@ -81,7 +77,7 @@ class MultiHeadCrossAttention(nn.Module):
         attention_scores = torch.matmul(Q, K.transpose(-2, -1)) / self.scale
 
         if mask is not None:
-            attention_scores = attention_scores.masked_fill(mask == 0, float('-inf'))
+            attention_scores = attention_scores.masked_fill(mask == 0, float("-inf"))
 
         attention_weights = F.softmax(attention_scores, dim=-1)
         attention_weights = self.dropout(attention_weights)
@@ -123,18 +119,14 @@ class AdaptiveAttention(nn.Module):
             nn.Linear(d_model, d_model // 2),
             nn.ReLU(),
             nn.Linear(d_model // 2, num_sources),
-            nn.Softmax(dim=-1)
+            nn.Softmax(dim=-1),
         )
 
-        self.source_projections = nn.ModuleList([
-            nn.Linear(d_model, d_model) for _ in range(num_sources)
-        ])
+        self.source_projections = nn.ModuleList(
+            [nn.Linear(d_model, d_model) for _ in range(num_sources)]
+        )
 
-    def forward(
-        self,
-        query: torch.Tensor,
-        sources: List[torch.Tensor]
-    ) -> torch.Tensor:
+    def forward(self, query: torch.Tensor, sources: List[torch.Tensor]) -> torch.Tensor:
         """
         Adaptively combine multiple context sources.
 
@@ -174,7 +166,9 @@ class SelfAttentionPooling(nn.Module):
 
         self.attention_weights = nn.Linear(d_model, 1)
 
-    def forward(self, x: torch.Tensor, mask: Optional[torch.Tensor] = None) -> torch.Tensor:
+    def forward(
+        self, x: torch.Tensor, mask: Optional[torch.Tensor] = None
+    ) -> torch.Tensor:
         """
         Pool sequence using self-attention.
 
@@ -189,7 +183,7 @@ class SelfAttentionPooling(nn.Module):
         scores = self.attention_weights(x).squeeze(-1)  # (batch, seq_len)
 
         if mask is not None:
-            scores = scores.masked_fill(mask == 0, float('-inf'))
+            scores = scores.masked_fill(mask == 0, float("-inf"))
 
         # Softmax to get weights
         weights = F.softmax(scores, dim=-1).unsqueeze(-1)  # (batch, seq_len, 1)

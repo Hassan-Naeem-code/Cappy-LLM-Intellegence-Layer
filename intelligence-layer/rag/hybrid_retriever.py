@@ -8,13 +8,14 @@ Author: Cappy Intelligence Layer
 Version: 1.0
 """
 
-import torch
-import numpy as np
-from typing import List, Dict, Any, Optional, Tuple
-from dataclasses import dataclass
 import logging
-from collections import Counter
 import math
+from collections import Counter
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional, Tuple
+
+import numpy as np
+import torch
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +23,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class RetrievalResult:
     """Container for retrieval results"""
+
     content: str
     score: float
     metadata: Dict[str, Any]
@@ -66,12 +68,14 @@ class BM25Retriever:
         # Tokenize and compute document lengths
         tokenized_docs = []
         for doc in documents:
-            content = doc.get('content', '')
+            content = doc.get("content", "")
             tokens = self._tokenize(content)
             tokenized_docs.append(tokens)
             self.doc_lengths.append(len(tokens))
 
-        self.avg_doc_length = sum(self.doc_lengths) / len(self.doc_lengths) if self.doc_lengths else 0
+        self.avg_doc_length = (
+            sum(self.doc_lengths) / len(self.doc_lengths) if self.doc_lengths else 0
+        )
 
         # Compute document frequencies
         for tokens in tokenized_docs:
@@ -103,7 +107,7 @@ class BM25Retriever:
         scores = []
 
         for idx, doc in enumerate(self.documents):
-            doc_tokens = self._tokenize(doc.get('content', ''))
+            doc_tokens = self._tokenize(doc.get("content", ""))
             score = self._calculate_bm25_score(query_tokens, doc_tokens, idx)
             scores.append((idx, score))
 
@@ -113,13 +117,15 @@ class BM25Retriever:
         # Return top-k with scores
         results = []
         for rank, (idx, score) in enumerate(scores[:top_k]):
-            results.append({
-                'content': self.documents[idx].get('content', ''),
-                'score': float(score),
-                'metadata': self.documents[idx].get('metadata', {}),
-                'source': 'keyword',
-                'rank': rank
-            })
+            results.append(
+                {
+                    "content": self.documents[idx].get("content", ""),
+                    "score": float(score),
+                    "metadata": self.documents[idx].get("metadata", {}),
+                    "source": "keyword",
+                    "rank": rank,
+                }
+            )
 
         return results
 
@@ -127,15 +133,13 @@ class BM25Retriever:
         """Simple tokenization"""
         # Lowercase and split on whitespace/punctuation
         import re
+
         text = text.lower()
-        tokens = re.findall(r'\w+', text)
+        tokens = re.findall(r"\w+", text)
         return tokens
 
     def _calculate_bm25_score(
-        self,
-        query_tokens: List[str],
-        doc_tokens: List[str],
-        doc_idx: int
+        self, query_tokens: List[str], doc_tokens: List[str], doc_idx: int
     ) -> float:
         """
         Calculate BM25 score for a document.
@@ -181,13 +185,12 @@ class CrossEncoderReranker:
             model_name: Optional cross-encoder model name
         """
         self.model_name = model_name
-        logger.info("CrossEncoderReranker initialized (using similarity-based reranking)")
+        logger.info(
+            "CrossEncoderReranker initialized (using similarity-based reranking)"
+        )
 
     async def rerank(
-        self,
-        query: str,
-        candidates: List[Dict[str, Any]],
-        top_k: int = 10
+        self, query: str, candidates: List[Dict[str, Any]], top_k: int = 10
     ) -> List[Dict[str, Any]]:
         """
         Rerank candidates using cross-encoder or similarity.
@@ -208,23 +211,25 @@ class CrossEncoderReranker:
         reranked = []
 
         for candidate in candidates:
-            content = candidate.get('content', '')
+            content = candidate.get("content", "")
 
             # Calculate simple similarity score
             similarity = self._calculate_similarity(query, content)
 
             # Combine with original score
-            original_score = candidate.get('score', 0.0)
+            original_score = candidate.get("score", 0.0)
             combined_score = 0.7 * similarity + 0.3 * original_score
 
-            reranked.append({
-                **candidate,
-                'score': float(combined_score),
-                'original_score': original_score
-            })
+            reranked.append(
+                {
+                    **candidate,
+                    "score": float(combined_score),
+                    "original_score": original_score,
+                }
+            )
 
         # Sort by combined score
-        reranked.sort(key=lambda x: x['score'], reverse=True)
+        reranked.sort(key=lambda x: x["score"], reverse=True)
 
         return reranked[:top_k]
 
@@ -276,15 +281,14 @@ class HybridRetriever:
 
         # Initialize BM25
         self.bm25_retriever = BM25Retriever(
-            k1=self.config.get('bm25_k1', 1.5),
-            b=self.config.get('bm25_b', 0.75)
+            k1=self.config.get("bm25_k1", 1.5), b=self.config.get("bm25_b", 0.75)
         )
 
         # Initialize reranker
         self.reranker = CrossEncoderReranker()
 
         # RRF parameter
-        self.rrf_k = self.config.get('rrf_k', 60)
+        self.rrf_k = self.config.get("rrf_k", 60)
 
         logger.info("HybridRetriever initialized")
 
@@ -298,7 +302,7 @@ class HybridRetriever:
         logger.info(f"Indexing {len(documents)} documents...")
 
         # Index for semantic search
-        if hasattr(self.semantic_retriever, 'add_documents'):
+        if hasattr(self.semantic_retriever, "add_documents"):
             await self.semantic_retriever.add_documents(documents)
 
         # Index for BM25
@@ -311,7 +315,7 @@ class HybridRetriever:
         query: str,
         query_embedding: Optional[torch.Tensor] = None,
         top_k: int = 10,
-        fusion_weights: Optional[Tuple[float, float]] = None
+        fusion_weights: Optional[Tuple[float, float]] = None,
     ) -> List[RetrievalResult]:
         """
         Retrieve documents using hybrid search.
@@ -334,15 +338,15 @@ class HybridRetriever:
             try:
                 semantic_docs = await self.semantic_retriever.retrieve(
                     query_embedding=query_embedding,
-                    top_k=top_k * 2  # Get more candidates
+                    top_k=top_k * 2,  # Get more candidates
                 )
                 semantic_results = [
                     {
-                        'content': doc.content,
-                        'score': doc.score,
-                        'metadata': doc.metadata,
-                        'source': 'semantic',
-                        'rank': idx
+                        "content": doc.content,
+                        "score": doc.score,
+                        "metadata": doc.metadata,
+                        "source": "semantic",
+                        "rank": idx,
                     }
                     for idx, doc in enumerate(semantic_docs)
                 ]
@@ -358,13 +362,11 @@ class HybridRetriever:
 
         # Step 3: Reciprocal Rank Fusion
         merged_results = self._reciprocal_rank_fusion(
-            semantic_results,
-            keyword_results,
-            weights=fusion_weights
+            semantic_results, keyword_results, weights=fusion_weights
         )
 
         # Step 4: Rerank top candidates
-        candidates = merged_results[:top_k * 2]  # Get top 2x for reranking
+        candidates = merged_results[: top_k * 2]  # Get top 2x for reranking
         reranked = await self.reranker.rerank(query, candidates, top_k=top_k)
 
         # Convert to RetrievalResult objects
@@ -372,11 +374,11 @@ class HybridRetriever:
         for rank, result in enumerate(reranked):
             final_results.append(
                 RetrievalResult(
-                    content=result['content'],
-                    score=result['score'],
-                    metadata=result.get('metadata', {}),
-                    source='hybrid',
-                    rank=rank
+                    content=result["content"],
+                    score=result["score"],
+                    metadata=result.get("metadata", {}),
+                    source="hybrid",
+                    rank=rank,
                 )
             )
 
@@ -388,7 +390,7 @@ class HybridRetriever:
         self,
         semantic_results: List[Dict[str, Any]],
         keyword_results: List[Dict[str, Any]],
-        weights: Tuple[float, float] = (0.6, 0.4)
+        weights: Tuple[float, float] = (0.6, 0.4),
     ) -> List[Dict[str, Any]]:
         """
         Merge results using Reciprocal Rank Fusion.
@@ -410,55 +412,57 @@ class HybridRetriever:
 
         # Add semantic scores
         for result in semantic_results:
-            content = result['content']
-            rank = result.get('rank', 0)
+            content = result["content"]
+            rank = result.get("rank", 0)
             score = semantic_weight / (self.rrf_k + rank + 1)
 
             if content not in doc_scores:
                 doc_scores[content] = {
-                    'content': content,
-                    'rrf_score': 0.0,
-                    'semantic_score': result.get('score', 0.0),
-                    'keyword_score': 0.0,
-                    'metadata': result.get('metadata', {}),
-                    'sources': []
+                    "content": content,
+                    "rrf_score": 0.0,
+                    "semantic_score": result.get("score", 0.0),
+                    "keyword_score": 0.0,
+                    "metadata": result.get("metadata", {}),
+                    "sources": [],
                 }
 
-            doc_scores[content]['rrf_score'] += score
-            doc_scores[content]['sources'].append('semantic')
+            doc_scores[content]["rrf_score"] += score
+            doc_scores[content]["sources"].append("semantic")
 
         # Add keyword scores
         for result in keyword_results:
-            content = result['content']
-            rank = result.get('rank', 0)
+            content = result["content"]
+            rank = result.get("rank", 0)
             score = keyword_weight / (self.rrf_k + rank + 1)
 
             if content not in doc_scores:
                 doc_scores[content] = {
-                    'content': content,
-                    'rrf_score': 0.0,
-                    'semantic_score': 0.0,
-                    'keyword_score': result.get('score', 0.0),
-                    'metadata': result.get('metadata', {}),
-                    'sources': []
+                    "content": content,
+                    "rrf_score": 0.0,
+                    "semantic_score": 0.0,
+                    "keyword_score": result.get("score", 0.0),
+                    "metadata": result.get("metadata", {}),
+                    "sources": [],
                 }
 
-            doc_scores[content]['rrf_score'] += score
-            doc_scores[content]['keyword_score'] = result.get('score', 0.0)
-            doc_scores[content]['sources'].append('keyword')
+            doc_scores[content]["rrf_score"] += score
+            doc_scores[content]["keyword_score"] = result.get("score", 0.0)
+            doc_scores[content]["sources"].append("keyword")
 
         # Convert to list and sort by RRF score
         merged = list(doc_scores.values())
-        merged.sort(key=lambda x: x['rrf_score'], reverse=True)
+        merged.sort(key=lambda x: x["rrf_score"], reverse=True)
 
         # Use RRF score as the primary score
         for doc in merged:
-            doc['score'] = doc['rrf_score']
+            doc["score"] = doc["rrf_score"]
 
         return merged
 
 
-def create_hybrid_retriever(semantic_retriever, config: Optional[Dict[str, Any]] = None) -> HybridRetriever:
+def create_hybrid_retriever(
+    semantic_retriever, config: Optional[Dict[str, Any]] = None
+) -> HybridRetriever:
     """
     Factory function to create hybrid retriever.
 

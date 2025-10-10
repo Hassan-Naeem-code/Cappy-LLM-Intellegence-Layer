@@ -11,11 +11,11 @@ Author: Cappy Intelligence Layer
 Version: 1.0
 """
 
-import re
-from typing import List, Dict, Any, Optional, Tuple
-from dataclasses import dataclass
 import logging
+import re
+from dataclasses import dataclass
 from datetime import datetime
+from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class DocumentChunk:
     """Container for a document chunk"""
+
     content: str
     chunk_id: str
     document_id: str
@@ -45,9 +46,9 @@ class DocumentProcessor:
         self.config = config or {}
 
         # Chunking parameters
-        self.chunk_size = self.config.get('chunk_size', 512)
-        self.chunk_overlap = self.config.get('chunk_overlap', 50)
-        self.min_chunk_size = self.config.get('min_chunk_size', 100)
+        self.chunk_size = self.config.get("chunk_size", 512)
+        self.chunk_overlap = self.config.get("chunk_overlap", 50)
+        self.min_chunk_size = self.config.get("min_chunk_size", 100)
 
         logger.info(
             f"DocumentProcessor initialized "
@@ -55,10 +56,7 @@ class DocumentProcessor:
         )
 
     def process_document(
-        self,
-        document: str,
-        document_id: str,
-        metadata: Optional[Dict[str, Any]] = None
+        self, document: str, document_id: str, metadata: Optional[Dict[str, Any]] = None
     ) -> List[DocumentChunk]:
         """
         Process document into chunks with metadata.
@@ -98,10 +96,7 @@ class DocumentProcessor:
         return chunks
 
     def chunk_by_semantic_similarity(
-        self,
-        document: str,
-        document_id: str,
-        max_chunk_size: int = 512
+        self, document: str, document_id: str, max_chunk_size: int = 512
     ) -> List[DocumentChunk]:
         """
         Split document at semantic boundaries (experimental).
@@ -127,7 +122,7 @@ class DocumentProcessor:
 
             # If adding this sentence exceeds max size, create new chunk
             if current_size + sentence_len > max_chunk_size and current_chunk:
-                chunk_text = ' '.join(current_chunk)
+                chunk_text = " ".join(current_chunk)
                 chunks.append(
                     DocumentChunk(
                         content=chunk_text,
@@ -135,8 +130,8 @@ class DocumentProcessor:
                         document_id=document_id,
                         start_idx=0,  # Would need to track in production
                         end_idx=len(chunk_text),
-                        metadata={'chunk_method': 'semantic'},
-                        quality_score=0.0
+                        metadata={"chunk_method": "semantic"},
+                        quality_score=0.0,
                     )
                 )
                 chunk_idx += 1
@@ -148,7 +143,7 @@ class DocumentProcessor:
 
         # Add final chunk
         if current_chunk:
-            chunk_text = ' '.join(current_chunk)
+            chunk_text = " ".join(current_chunk)
             chunks.append(
                 DocumentChunk(
                     content=chunk_text,
@@ -156,8 +151,8 @@ class DocumentProcessor:
                     document_id=document_id,
                     start_idx=0,
                     end_idx=len(chunk_text),
-                    metadata={'chunk_method': 'semantic'},
-                    quality_score=0.0
+                    metadata={"chunk_method": "semantic"},
+                    quality_score=0.0,
                 )
             )
 
@@ -169,7 +164,7 @@ class DocumentProcessor:
         document_id: str,
         metadata: Optional[Dict[str, Any]] = None,
         chunk_size: Optional[int] = None,
-        overlap: Optional[int] = None
+        overlap: Optional[int] = None,
     ) -> List[DocumentChunk]:
         """
         Create overlapping chunks for context preservation.
@@ -204,9 +199,7 @@ class DocumentProcessor:
             if end < doc_length:
                 # Look for sentence end within next 50 chars
                 search_end = min(end + 50, doc_length)
-                sentence_end = self._find_sentence_boundary(
-                    document[end:search_end]
-                )
+                sentence_end = self._find_sentence_boundary(document[end:search_end])
                 if sentence_end > 0:
                     end = end + sentence_end
 
@@ -222,10 +215,10 @@ class DocumentProcessor:
                     end_idx=end,
                     metadata={
                         **metadata,
-                        'chunk_method': 'overlapping',
-                        'chunk_index': chunk_idx,
-                        'total_chunks': 0  # Will update after
-                    }
+                        "chunk_method": "overlapping",
+                        "chunk_index": chunk_idx,
+                        "total_chunks": 0,  # Will update after
+                    },
                 )
                 chunks.append(chunk)
                 chunk_idx += 1
@@ -235,7 +228,7 @@ class DocumentProcessor:
 
         # Update total chunks count
         for chunk in chunks:
-            chunk.metadata['total_chunks'] = len(chunks)
+            chunk.metadata["total_chunks"] = len(chunks)
 
         return chunks
 
@@ -250,28 +243,28 @@ class DocumentProcessor:
             Extracted metadata dict
         """
         metadata = {
-            'processed_at': datetime.now().isoformat(),
-            'char_count': len(text),
-            'word_count': len(text.split()),
-            'has_questions': '?' in text,
-            'has_code': self._detect_code(text),
-            'language': 'en',  # Placeholder - would use language detection
+            "processed_at": datetime.now().isoformat(),
+            "char_count": len(text),
+            "word_count": len(text.split()),
+            "has_questions": "?" in text,
+            "has_code": self._detect_code(text),
+            "language": "en",  # Placeholder - would use language detection
         }
 
         # Extract headers/titles
         headers = self._extract_headers(text)
         if headers:
-            metadata['headers'] = headers
+            metadata["headers"] = headers
 
         # Extract dates
         dates = self._extract_dates(text)
         if dates:
-            metadata['dates'] = dates
+            metadata["dates"] = dates
 
         # Extract URLs
         urls = self._extract_urls(text)
         if urls:
-            metadata['urls'] = urls
+            metadata["urls"] = urls
 
         return metadata
 
@@ -286,10 +279,10 @@ class DocumentProcessor:
             Cleaned text
         """
         # Remove extra whitespace
-        text = re.sub(r'\s+', ' ', text)
+        text = re.sub(r"\s+", " ", text)
 
         # Remove control characters
-        text = ''.join(char for char in text if char.isprintable() or char in '\n\t')
+        text = "".join(char for char in text if char.isprintable() or char in "\n\t")
 
         return text.strip()
 
@@ -305,9 +298,9 @@ class DocumentProcessor:
         """
         # Look for markdown headers or numbered sections
         patterns = [
-            r'^#{1,6}\s+',  # Markdown headers
-            r'^\d+\.\s+[A-Z]',  # Numbered sections
-            r'^[A-Z][A-Z\s]+:',  # ALL CAPS headers
+            r"^#{1,6}\s+",  # Markdown headers
+            r"^\d+\.\s+[A-Z]",  # Numbered sections
+            r"^[A-Z][A-Z\s]+:",  # ALL CAPS headers
         ]
 
         for pattern in patterns:
@@ -317,10 +310,7 @@ class DocumentProcessor:
         return False
 
     def _chunk_by_sections(
-        self,
-        text: str,
-        document_id: str,
-        metadata: Dict[str, Any]
+        self, text: str, document_id: str, metadata: Dict[str, Any]
     ) -> List[DocumentChunk]:
         """
         Chunk document by detected sections.
@@ -334,14 +324,14 @@ class DocumentProcessor:
             List of section-based chunks
         """
         # Split by markdown headers or similar
-        sections = re.split(r'\n(?=#{1,6}\s+|\d+\.\s+[A-Z])', text)
+        sections = re.split(r"\n(?=#{1,6}\s+|\d+\.\s+[A-Z])", text)
 
         chunks = []
         for idx, section in enumerate(sections):
             section = section.strip()
             if len(section) >= self.min_chunk_size:
                 # Extract section title
-                title_match = re.match(r'(#{1,6}\s+|^\d+\.\s+)(.+?)(?:\n|$)', section)
+                title_match = re.match(r"(#{1,6}\s+|^\d+\.\s+)(.+?)(?:\n|$)", section)
                 section_title = title_match.group(2).strip() if title_match else None
 
                 chunk = DocumentChunk(
@@ -352,10 +342,10 @@ class DocumentProcessor:
                     end_idx=len(section),
                     metadata={
                         **metadata,
-                        'chunk_method': 'section',
-                        'section_index': idx,
-                        'section_title': section_title
-                    }
+                        "chunk_method": "section",
+                        "section_index": idx,
+                        "section_title": section_title,
+                    },
                 )
                 chunks.append(chunk)
 
@@ -372,7 +362,7 @@ class DocumentProcessor:
             List of sentences
         """
         # Simple sentence splitting (could use spaCy for better results)
-        sentences = re.split(r'(?<=[.!?])\s+', text)
+        sentences = re.split(r"(?<=[.!?])\s+", text)
         return [s.strip() for s in sentences if s.strip()]
 
     def _find_sentence_boundary(self, text: str) -> int:
@@ -385,7 +375,7 @@ class DocumentProcessor:
         Returns:
             Index of boundary, or 0 if not found
         """
-        for match in re.finditer(r'[.!?]\s+', text):
+        for match in re.finditer(r"[.!?]\s+", text):
             return match.end()
         return 0
 
@@ -413,7 +403,7 @@ class DocumentProcessor:
         score += 0.3 * length_ratio
 
         # Completeness score (ends with sentence boundary)
-        if text.rstrip().endswith(('.', '!', '?')):
+        if text.rstrip().endswith((".", "!", "?")):
             score += 0.3
 
         # Information density (words per character)
@@ -424,7 +414,7 @@ class DocumentProcessor:
         score += 0.2 * density_score
 
         # Has meaningful content (not just whitespace/formatting)
-        if re.search(r'[a-zA-Z]{3,}', text):  # At least one 3+ letter word
+        if re.search(r"[a-zA-Z]{3,}", text):  # At least one 3+ letter word
             score += 0.2
 
         return min(score, 1.0)
@@ -434,35 +424,35 @@ class DocumentProcessor:
         headers = []
 
         # Markdown headers
-        for match in re.finditer(r'^#{1,6}\s+(.+)$', text, re.MULTILINE):
+        for match in re.finditer(r"^#{1,6}\s+(.+)$", text, re.MULTILINE):
             headers.append(match.group(1).strip())
 
         # ALL CAPS headers
-        for match in re.finditer(r'^([A-Z][A-Z\s]{2,}):?$', text, re.MULTILINE):
+        for match in re.finditer(r"^([A-Z][A-Z\s]{2,}):?$", text, re.MULTILINE):
             headers.append(match.group(1).strip())
 
         return headers[:10]  # Limit to first 10
 
     def _extract_dates(self, text: str) -> List[str]:
         """Extract dates from text"""
-        date_pattern = r'\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+\d{4}\b'
+        date_pattern = r"\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+\d{4}\b"
         dates = re.findall(date_pattern, text, re.IGNORECASE)
         return dates[:5]  # Limit to first 5
 
     def _extract_urls(self, text: str) -> List[str]:
         """Extract URLs from text"""
-        url_pattern = r'https?://[^\s]+'
+        url_pattern = r"https?://[^\s]+"
         urls = re.findall(url_pattern, text)
         return urls[:10]  # Limit to first 10
 
     def _detect_code(self, text: str) -> bool:
         """Detect if text contains code"""
         code_indicators = [
-            r'```',  # Code blocks
-            r'def\s+\w+\(',  # Python functions
-            r'function\s+\w+\(',  # JavaScript functions
-            r'class\s+\w+',  # Class definitions
-            r'import\s+\w+',  # Import statements
+            r"```",  # Code blocks
+            r"def\s+\w+\(",  # Python functions
+            r"function\s+\w+\(",  # JavaScript functions
+            r"class\s+\w+",  # Class definitions
+            r"import\s+\w+",  # Import statements
         ]
 
         for pattern in code_indicators:
@@ -472,7 +462,9 @@ class DocumentProcessor:
         return False
 
 
-def create_document_processor(config: Optional[Dict[str, Any]] = None) -> DocumentProcessor:
+def create_document_processor(
+    config: Optional[Dict[str, Any]] = None
+) -> DocumentProcessor:
     """
     Factory function to create document processor.
 

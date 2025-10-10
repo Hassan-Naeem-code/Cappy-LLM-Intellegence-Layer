@@ -2,17 +2,18 @@
 Simple monitoring and metrics
 """
 
+import json
 import time
-from typing import Dict, Any
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
-from collections import defaultdict
-import json
+from typing import Any, Dict
 
 
 @dataclass
 class Metrics:
     """Simple metrics container"""
+
     total_queries: int = 0
     total_tokens: int = 0
     total_errors: int = 0
@@ -32,22 +33,26 @@ class Metrics:
 
     def get_stats(self) -> Dict[str, Any]:
         """Get current statistics"""
-        avg_time = sum(self.query_times) / len(self.query_times) if self.query_times else 0
-        avg_tokens = self.total_tokens / self.total_queries if self.total_queries > 0 else 0
+        avg_time = (
+            sum(self.query_times) / len(self.query_times) if self.query_times else 0
+        )
+        avg_tokens = (
+            self.total_tokens / self.total_queries if self.total_queries > 0 else 0
+        )
 
         return {
-            'total_queries': self.total_queries,
-            'total_tokens': self.total_tokens,
-            'total_errors': self.total_errors,
-            'avg_query_time': round(avg_time, 3),
-            'avg_tokens_per_query': round(avg_tokens, 1),
-            'unique_users': len(self.queries_by_user),
-            'timestamp': datetime.utcnow().isoformat()
+            "total_queries": self.total_queries,
+            "total_tokens": self.total_tokens,
+            "total_errors": self.total_errors,
+            "avg_query_time": round(avg_time, 3),
+            "avg_tokens_per_query": round(avg_tokens, 1),
+            "unique_users": len(self.queries_by_user),
+            "timestamp": datetime.utcnow().isoformat(),
         }
 
     def save_to_file(self, filepath: str):
         """Save metrics to file"""
-        with open(filepath, 'w') as f:
+        with open(filepath, "w") as f:
             json.dump(self.get_stats(), f, indent=2)
 
 

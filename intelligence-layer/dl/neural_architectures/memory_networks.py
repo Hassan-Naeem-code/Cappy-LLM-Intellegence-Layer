@@ -2,10 +2,11 @@
 Memory-augmented neural networks for conversation context
 """
 
+from typing import Optional, Tuple
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from typing import Tuple, Optional
 
 
 class MemoryAugmentedNetwork(nn.Module):
@@ -14,12 +15,7 @@ class MemoryAugmentedNetwork(nn.Module):
     Implements differentiable read and write operations.
     """
 
-    def __init__(
-        self,
-        memory_size: int,
-        memory_dim: int,
-        num_heads: int = 4
-    ):
+    def __init__(self, memory_size: int, memory_dim: int, num_heads: int = 4):
         """
         Initialize memory network.
 
@@ -38,29 +34,19 @@ class MemoryAugmentedNetwork(nn.Module):
 
         # Attention mechanism for reading
         self.read_attention = nn.MultiheadAttention(
-            memory_dim,
-            num_heads,
-            batch_first=True
+            memory_dim, num_heads, batch_first=True
         )
 
         # Write controller
-        self.write_gate = nn.Sequential(
-            nn.Linear(memory_dim, memory_dim),
-            nn.Sigmoid()
-        )
+        self.write_gate = nn.Sequential(nn.Linear(memory_dim, memory_dim), nn.Sigmoid())
 
         self.write_projection = nn.Linear(memory_dim, memory_dim)
 
         # Erase gate for forgetting
-        self.erase_gate = nn.Sequential(
-            nn.Linear(memory_dim, memory_dim),
-            nn.Sigmoid()
-        )
+        self.erase_gate = nn.Sequential(nn.Linear(memory_dim, memory_dim), nn.Sigmoid())
 
     def read(
-        self,
-        query: torch.Tensor,
-        mask: Optional[torch.Tensor] = None
+        self, query: torch.Tensor, mask: Optional[torch.Tensor] = None
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         """
         Read from memory using attention.
@@ -80,19 +66,12 @@ class MemoryAugmentedNetwork(nn.Module):
 
         # Attend to memory
         read_output, attention_weights = self.read_attention(
-            query,
-            memory_expanded,
-            memory_expanded,
-            key_padding_mask=mask
+            query, memory_expanded, memory_expanded, key_padding_mask=mask
         )
 
         return read_output, attention_weights
 
-    def write(
-        self,
-        value: torch.Tensor,
-        attention_weights: torch.Tensor
-    ):
+    def write(self, value: torch.Tensor, attention_weights: torch.Tensor):
         """
         Write to memory with attention-based addressing.
 
@@ -121,11 +100,7 @@ class MemoryAugmentedNetwork(nn.Module):
         """Reset memory to random initialization"""
         nn.init.normal_(self.memory, mean=0, std=0.1)
 
-    def forward(
-        self,
-        query: torch.Tensor,
-        update: bool = True
-    ) -> torch.Tensor:
+    def forward(self, query: torch.Tensor, update: bool = True) -> torch.Tensor:
         """
         Forward pass: read from memory and optionally write.
 
@@ -163,9 +138,9 @@ class EpisodicMemory(nn.Module):
         self.max_episodes = max_episodes
 
         # Circular buffer for episodes
-        self.register_buffer('episodes', torch.zeros(max_episodes, memory_dim))
-        self.register_buffer('episode_ptr', torch.tensor(0, dtype=torch.long))
-        self.register_buffer('episode_count', torch.tensor(0, dtype=torch.long))
+        self.register_buffer("episodes", torch.zeros(max_episodes, memory_dim))
+        self.register_buffer("episode_ptr", torch.tensor(0, dtype=torch.long))
+        self.register_buffer("episode_count", torch.tensor(0, dtype=torch.long))
 
     def add_episode(self, episode: torch.Tensor):
         """
@@ -179,15 +154,10 @@ class EpisodicMemory(nn.Module):
 
         self.episode_ptr = (self.episode_ptr + 1) % self.max_episodes
         self.episode_count = torch.min(
-            self.episode_count + 1,
-            torch.tensor(self.max_episodes)
+            self.episode_count + 1, torch.tensor(self.max_episodes)
         )
 
-    def retrieve_similar(
-        self,
-        query: torch.Tensor,
-        top_k: int = 5
-    ) -> torch.Tensor:
+    def retrieve_similar(self, query: torch.Tensor, top_k: int = 5) -> torch.Tensor:
         """
         Retrieve similar episodes using cosine similarity.
 
@@ -204,11 +174,7 @@ class EpisodicMemory(nn.Module):
 
         # Compute similarities
         valid_episodes = self.episodes[:count]
-        similarities = F.cosine_similarity(
-            query.unsqueeze(0),
-            valid_episodes,
-            dim=1
-        )
+        similarities = F.cosine_similarity(query.unsqueeze(0), valid_episodes, dim=1)
 
         # Get top-k
         top_k = min(top_k, count)

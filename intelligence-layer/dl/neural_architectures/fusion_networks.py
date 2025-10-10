@@ -2,10 +2,11 @@
 Multi-modal fusion networks for combining different types of information
 """
 
+from typing import Any, Dict, List
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from typing import List, Dict, Any
 
 
 class MultiModalFusion(nn.Module):
@@ -19,7 +20,7 @@ class MultiModalFusion(nn.Module):
         embedding_dim: int,
         metadata_dim: int,
         fusion_dim: int,
-        dropout: float = 0.1
+        dropout: float = 0.1,
     ):
         """
         Initialize multi-modal fusion network.
@@ -43,7 +44,7 @@ class MultiModalFusion(nn.Module):
             nn.Linear(fusion_dim * 3, fusion_dim),
             nn.Tanh(),
             nn.Linear(fusion_dim, 3),
-            nn.Softmax(dim=-1)
+            nn.Softmax(dim=-1),
         )
 
         self.dropout = nn.Dropout(dropout)
@@ -53,7 +54,7 @@ class MultiModalFusion(nn.Module):
         self,
         text_features: torch.Tensor,
         embeddings: torch.Tensor,
-        metadata: torch.Tensor
+        metadata: torch.Tensor,
     ) -> torch.Tensor:
         """
         Fuse multiple modalities.
@@ -79,9 +80,9 @@ class MultiModalFusion(nn.Module):
 
         # Weighted combination
         fused = (
-            weights[:, 0].unsqueeze(-1) * text_proj +
-            weights[:, 1].unsqueeze(-1) * emb_proj +
-            weights[:, 2].unsqueeze(-1) * meta_proj
+            weights[:, 0].unsqueeze(-1) * text_proj
+            + weights[:, 1].unsqueeze(-1) * emb_proj
+            + weights[:, 2].unsqueeze(-1) * meta_proj
         )
 
         # Apply dropout and layer norm
@@ -109,15 +110,13 @@ class HierarchicalFusion(nn.Module):
         self.num_levels = len(input_dims)
 
         # Create projections for each level
-        self.level_projections = nn.ModuleList([
-            nn.Linear(dim, fusion_dim) for dim in input_dims
-        ])
+        self.level_projections = nn.ModuleList(
+            [nn.Linear(dim, fusion_dim) for dim in input_dims]
+        )
 
         # Hierarchical combination
         self.hierarchy_attention = nn.MultiheadAttention(
-            fusion_dim,
-            num_heads=4,
-            batch_first=True
+            fusion_dim, num_heads=4, batch_first=True
         )
 
         self.output_projection = nn.Linear(fusion_dim, fusion_dim)

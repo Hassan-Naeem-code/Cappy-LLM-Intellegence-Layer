@@ -2,14 +2,15 @@
 Context processing and assembly from multiple sources
 """
 
-from typing import List, Dict, Any
-from dataclasses import dataclass
 import re
+from dataclasses import dataclass
+from typing import Any, Dict, List
 
 
 @dataclass
 class ProcessedContext:
     """Container for processed context"""
+
     text: str
     sources: List[Dict[str, Any]]
     entities: List[str]
@@ -30,7 +31,9 @@ class ContextProcessor:
             config: Configuration dictionary
         """
         self.config = config
-        self.max_context_length = config.get('tokens', {}).get('max_context_length', 4000)
+        self.max_context_length = config.get("tokens", {}).get(
+            "max_context_length", 4000
+        )
 
         print("✅ Context Processor initialized")
 
@@ -39,7 +42,7 @@ class ContextProcessor:
         query: str,
         retrieved_docs: List[Any],
         conversation_history: List[Dict[str, Any]],
-        entities: List[Dict[str, Any]]
+        entities: List[Dict[str, Any]],
     ) -> ProcessedContext:
         """
         Build comprehensive context from all sources.
@@ -82,29 +85,26 @@ class ContextProcessor:
 
         # Ensure context isn't too long
         if len(full_context) > self.max_context_length:
-            full_context = full_context[:self.max_context_length] + "..."
+            full_context = full_context[: self.max_context_length] + "..."
 
         return ProcessedContext(
             text=full_context,
             sources=sources,
-            entities=[e.get('text', '') for e in entities] if entities else [],
+            entities=[e.get("text", "") for e in entities] if entities else [],
             metadata={
-                'num_docs': len(retrieved_docs),
-                'num_history_turns': len(conversation_history),
-                'context_length': len(full_context),
-                'has_entities': len(entities) > 0
-            }
+                "num_docs": len(retrieved_docs),
+                "num_history_turns": len(conversation_history),
+                "context_length": len(full_context),
+                "has_entities": len(entities) > 0,
+            },
         )
 
-    def _format_conversation_history(
-        self,
-        history: List[Dict[str, Any]]
-    ) -> str:
+    def _format_conversation_history(self, history: List[Dict[str, Any]]) -> str:
         """Format conversation history for context"""
         formatted = []
         for turn in history:
-            role = turn.get('role', 'user')
-            content = turn.get('content', '')
+            role = turn.get("role", "user")
+            content = turn.get("content", "")
             formatted.append(f"{role.capitalize()}: {content}")
 
         return "\n".join(formatted)
@@ -117,8 +117,8 @@ class ContextProcessor:
         # Group by entity type
         grouped = {}
         for entity in entities:
-            ent_type = entity.get('type', 'UNKNOWN')
-            ent_text = entity.get('text', '')
+            ent_type = entity.get("type", "UNKNOWN")
+            ent_text = entity.get("text", "")
 
             if ent_type not in grouped:
                 grouped[ent_type] = []
@@ -132,10 +132,7 @@ class ContextProcessor:
 
         return "\n".join(formatted)
 
-    def _format_retrieved_docs(
-        self,
-        docs: List[Any]
-    ) -> tuple:
+    def _format_retrieved_docs(self, docs: List[Any]) -> tuple:
         """
         Format retrieved documents with source attribution.
 
@@ -147,14 +144,14 @@ class ContextProcessor:
 
         for i, doc in enumerate(docs, 1):
             # Handle different doc formats
-            if hasattr(doc, 'content'):
+            if hasattr(doc, "content"):
                 content = doc.content
-                score = doc.score if hasattr(doc, 'score') else 0.0
-                metadata = doc.metadata if hasattr(doc, 'metadata') else {}
+                score = doc.score if hasattr(doc, "score") else 0.0
+                metadata = doc.metadata if hasattr(doc, "metadata") else {}
             elif isinstance(doc, dict):
-                content = doc.get('content', str(doc))
-                score = doc.get('score', 0.0)
-                metadata = doc.get('metadata', {})
+                content = doc.get("content", str(doc))
+                score = doc.get("score", 0.0)
+                metadata = doc.get("metadata", {})
             else:
                 content = str(doc)
                 score = 0.0
@@ -167,27 +164,27 @@ class ContextProcessor:
             formatted.append(f"[Source {i}] {content}")
 
             # Track source
-            sources.append({
-                'index': i,
-                'content': content[:200] + "..." if len(content) > 200 else content,
-                'score': float(score),
-                'metadata': metadata
-            })
+            sources.append(
+                {
+                    "index": i,
+                    "content": content[:200] + "..." if len(content) > 200 else content,
+                    "score": float(score),
+                    "metadata": metadata,
+                }
+            )
 
         return "\n\n".join(formatted), sources
 
     def _clean_text(self, text: str) -> str:
         """Clean and normalize text"""
         # Remove excessive whitespace
-        text = re.sub(r'\s+', ' ', text)
+        text = re.sub(r"\s+", " ", text)
         # Remove special characters that might cause issues
-        text = re.sub(r'[^\w\s.,!?;:()\-\'\"]', '', text)
+        text = re.sub(r"[^\w\s.,!?;:()\-\'\"]", "", text)
         return text.strip()
 
     def merge_contexts(
-        self,
-        contexts: List[str],
-        priorities: List[float] = None
+        self, contexts: List[str], priorities: List[float] = None
     ) -> str:
         """
         Merge multiple context strings with optional priorities.
@@ -207,18 +204,12 @@ class ContextProcessor:
 
         # Sort by priority
         sorted_contexts = sorted(
-            zip(contexts, priorities),
-            key=lambda x: x[1],
-            reverse=True
+            zip(contexts, priorities), key=lambda x: x[1], reverse=True
         )
 
         return "\n\n".join(ctx for ctx, _ in sorted_contexts)
 
-    def extract_key_information(
-        self,
-        context: str,
-        max_points: int = 5
-    ) -> List[str]:
+    def extract_key_information(self, context: str, max_points: int = 5) -> List[str]:
         """
         Extract key information points from context.
 
@@ -230,7 +221,7 @@ class ContextProcessor:
             List of key information points
         """
         # Split into sentences
-        sentences = re.split(r'[.!?]+', context)
+        sentences = re.split(r"[.!?]+", context)
         sentences = [s.strip() for s in sentences if len(s.strip()) > 20]
 
         # Simple scoring based on length and keywords
@@ -239,7 +230,10 @@ class ContextProcessor:
             score = len(sentence.split())  # Longer sentences might be more informative
 
             # Boost for certain keywords
-            if any(word in sentence.lower() for word in ['important', 'key', 'critical', 'main']):
+            if any(
+                word in sentence.lower()
+                for word in ["important", "key", "critical", "main"]
+            ):
                 score *= 1.5
 
             scored.append((sentence, score))

@@ -4,8 +4,8 @@ Simple in-memory cache (Redis can be added later)
 
 import hashlib
 import json
-from typing import Any, Optional
 from datetime import datetime, timedelta
+from typing import Any, Optional
 
 
 class SimpleCache:
@@ -62,9 +62,8 @@ class SimpleCache:
     def get_stats(self) -> dict:
         """Get cache statistics"""
         return {
-            'total_entries': len(self.cache),
-            'memory_size_estimate': sum(
-                len(str(k)) + len(str(v))
-                for k, (v, _) in self.cache.items()
-            )
+            "total_entries": len(self.cache),
+            "memory_size_estimate": sum(
+                len(str(k)) + len(str(v)) for k, (v, _) in self.cache.items()
+            ),
         }

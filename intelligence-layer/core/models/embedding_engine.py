@@ -2,11 +2,12 @@
 High-performance embedding engine for semantic understanding
 """
 
-import torch
-from sentence_transformers import SentenceTransformer
-from typing import Union, List, Optional
 import asyncio
 from functools import lru_cache
+from typing import List, Optional, Union
+
+import torch
+from sentence_transformers import SentenceTransformer
 
 
 class EmbeddingEngine:
@@ -30,14 +31,16 @@ class EmbeddingEngine:
         self.model = SentenceTransformer(model_name, device=self.device)
         self.embedding_dim = self.model.get_sentence_embedding_dimension()
 
-        print(f"✅ Embedding model loaded (dim={self.embedding_dim}, device={self.device})")
+        print(
+            f"✅ Embedding model loaded (dim={self.embedding_dim}, device={self.device})"
+        )
 
     async def encode(
         self,
         texts: Union[str, List[str]],
         batch_size: int = 32,
         normalize: bool = True,
-        show_progress: bool = False
+        show_progress: bool = False,
     ) -> torch.Tensor:
         """
         Encode text(s) into embeddings asynchronously.
@@ -62,8 +65,8 @@ class EmbeddingEngine:
                     normalize_embeddings=normalize,
                     convert_to_tensor=True,
                     device=self.device,
-                    show_progress_bar=show_progress
-                )
+                    show_progress_bar=show_progress,
+                ),
             )
 
             # Validate the result is actually a tensor
@@ -72,15 +75,13 @@ class EmbeddingEngine:
                 raise ValueError(f"Expected torch.Tensor, got {type(embeddings)}")
 
             return embeddings
-            
+
         except Exception as e:
             print(f"❌ Embedding encoding failed: {e}")
             raise
 
     async def encode_queries(
-        self,
-        queries: Union[str, List[str]],
-        normalize: bool = True
+        self, queries: Union[str, List[str]], normalize: bool = True
     ) -> torch.Tensor:
         """
         Encode queries with query-specific prefix.
@@ -100,9 +101,7 @@ class EmbeddingEngine:
         return await self.encode(prefixed, normalize=normalize)
 
     async def encode_documents(
-        self,
-        documents: Union[str, List[str]],
-        normalize: bool = True
+        self, documents: Union[str, List[str]], normalize: bool = True
     ) -> torch.Tensor:
         """
         Encode documents with document-specific prefix.
@@ -122,10 +121,7 @@ class EmbeddingEngine:
         return await self.encode(prefixed, normalize=normalize)
 
     @staticmethod
-    def cosine_similarity(
-        emb1: torch.Tensor,
-        emb2: torch.Tensor
-    ) -> torch.Tensor:
+    def cosine_similarity(emb1: torch.Tensor, emb2: torch.Tensor) -> torch.Tensor:
         """
         Compute cosine similarity between embeddings.
 

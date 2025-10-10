@@ -9,15 +9,15 @@ from pathlib import Path
 # Add parent directory to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from core.orchestrator import IntelligenceOrchestrator
 from core.config import load_config
+from core.orchestrator import IntelligenceOrchestrator
 
 
 async def test_ollama_integration():
     """Test Ollama integration with the intelligence layer"""
 
     print("🧪 Testing Ollama Integration with Intelligence Layer\n")
-    print("="*60)
+    print("=" * 60)
 
     # Initialize orchestrator
     print("\n1️⃣ Initializing Intelligence Orchestrator...")
@@ -27,15 +27,12 @@ async def test_ollama_integration():
 
     # Test simple query
     print("2️⃣ Testing simple query...")
-    print("-"*60)
+    print("-" * 60)
 
     test_query = "What is machine learning?"
     print(f"Query: {test_query}\n")
 
-    result = await orch.process_query(
-        query=test_query,
-        user_id="test_user"
-    )
+    result = await orch.process_query(query=test_query, user_id="test_user")
 
     print(f"Response: {result.response}")
     print(f"\nMetadata:")
@@ -46,32 +43,28 @@ async def test_ollama_integration():
     print(f"  - Cache hit: {result.metadata.get('cache_hit', False)}")
 
     # Test second query (should be from cache)
-    print("\n" + "="*60)
+    print("\n" + "=" * 60)
     print("3️⃣ Testing cache (same query again)...")
-    print("-"*60)
+    print("-" * 60)
 
-    result2 = await orch.process_query(
-        query=test_query,
-        user_id="test_user"
-    )
+    result2 = await orch.process_query(query=test_query, user_id="test_user")
 
     print(f"Response: {result2.response[:100]}...")
     print(f"\nMetadata:")
-    print(f"  - Cache hit: {result2.metadata.get('cache_hit', 'Check if response was instant')}")
+    print(
+        f"  - Cache hit: {result2.metadata.get('cache_hit', 'Check if response was instant')}"
+    )
     print(f"  - Processing time: {result2.processing_time:.3f}s (should be ~0.001s)")
 
     # Test different query
-    print("\n" + "="*60)
+    print("\n" + "=" * 60)
     print("4️⃣ Testing different query...")
-    print("-"*60)
+    print("-" * 60)
 
     test_query2 = "Explain deep learning in simple terms"
     print(f"Query: {test_query2}\n")
 
-    result3 = await orch.process_query(
-        query=test_query2,
-        user_id="test_user"
-    )
+    result3 = await orch.process_query(query=test_query2, user_id="test_user")
 
     print(f"Response: {result3.response}")
     print(f"\nMetadata:")
@@ -79,21 +72,21 @@ async def test_ollama_integration():
     print(f"  - Processing time: {result3.processing_time:.3f}s")
 
     # Get statistics
-    print("\n" + "="*60)
+    print("\n" + "=" * 60)
     print("5️⃣ System Statistics...")
-    print("-"*60)
+    print("-" * 60)
 
     stats = await orch.get_statistics()
     for key, value in stats.items():
         print(f"  - {key}: {value}")
 
     # Cleanup
-    print("\n" + "="*60)
+    print("\n" + "=" * 60)
     print("6️⃣ Cleaning up...")
     await orch.shutdown()
 
     print("\n✅ All tests completed successfully!")
-    print("\n" + "="*60)
+    print("\n" + "=" * 60)
     print("\n📊 Summary:")
     print("  ✅ Ollama integration working")
     print("  ✅ Caching working")
