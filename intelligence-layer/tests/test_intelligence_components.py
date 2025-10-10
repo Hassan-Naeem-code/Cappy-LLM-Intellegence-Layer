@@ -5,7 +5,9 @@ Integration tests for intelligence layer components
 import pytest
 
 # Skip all tests in this file until import issues are resolved
-pytestmark = pytest.mark.skip(reason="Intelligence layer component imports need to be fixed")
+pytestmark = pytest.mark.skip(
+    reason="Intelligence layer component imports need to be fixed"
+)
 
 
 def test_placeholder():
@@ -26,7 +28,7 @@ def test_component_structure():
 
 # TODO: Re-enable these test classes once imports are fixed:
 # - TestTokenOptimizer
-# - TestContextProcessor  
+# - TestContextProcessor
 # - TestFeatureEngineer
 # - TestModelRegistry
 # - TestIntelligenceMetrics
@@ -76,8 +78,7 @@ TEST_CONFIG = {
 
 # Skip decorator for when components aren't available
 requires_components = pytest.mark.skipif(
-    not COMPONENTS_AVAILABLE, 
-    reason="Intelligence layer components not available"
+    not COMPONENTS_AVAILABLE, reason="Intelligence layer components not available"
 )
 
 

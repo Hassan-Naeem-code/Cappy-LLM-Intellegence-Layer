@@ -10,7 +10,7 @@ def test_basic_functionality():
     # Simple test that doesn't require any imports
     assert 1 + 1 == 2
     assert "hello" == "hello"
-    
+
 
 def test_list_operations():
     """Test basic list operations"""

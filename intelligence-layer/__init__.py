@@ -22,16 +22,22 @@ except ImportError:
         # If all imports fail, define placeholder classes to prevent import errors
         class ContextManager:
             pass
+
         class IntelligenceLayer:
             pass
+
         class NeuralEnhancer:
             pass
+
         class RAGEngine:
             pass
+
         class ResponseOptimizer:
             pass
+
         class AdvancedTokenizer:
             pass
+
 
 __all__ = [
     "IntelligenceLayer",

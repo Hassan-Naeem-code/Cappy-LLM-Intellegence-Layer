@@ -463,7 +463,7 @@ class DocumentProcessor:
 
 
 def create_document_processor(
-    config: Optional[Dict[str, Any]] = None
+    config: Optional[Dict[str, Any]] = None,
 ) -> DocumentProcessor:
     """
     Factory function to create document processor.
