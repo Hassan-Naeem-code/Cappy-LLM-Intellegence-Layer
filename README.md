@@ -257,15 +257,58 @@ pip install "numpy<2.0" --force-reinstall
 pip install "scikit-learn>=1.3.0" --force-reinstall
 ```
 
-## 🔧 Configuration
+## � Security & Production Deployment
+
+### 🚨 Security First!
+
+Cappy implements **zero-credential exposure** architecture:
+
+- **✅ No hardcoded passwords** in any committed files
+- **✅ External credential injection** for all sensitive data  
+- **✅ Secure environment generation** with strong passwords
+- **✅ Production-ready secret management** 
+
+### Quick Setup
+
+```bash
+# Create your .env file with defaults
+./scripts/setup-secure-env.sh
+
+# Start the system
+docker-compose up -d
+```
+
+### Security Features
+
+| Security Layer | Implementation |
+|----------------|----------------|
+| **Credential Management** | External env vars, no hardcoded secrets |
+| **Password Generation** | 25+ char passwords, 128-bit JWT secrets |
+| **File Permissions** | 600 (owner read/write only) for .env |
+| **Container Security** | Non-root user, minimal base images |
+| **Network Security** | Internal Docker networks, limited exposure |
+| **Monitoring** | Security event logging, access monitoring |
+
+### Production Deployment Options
+
+**For Production:**
+
+1. **Edit `.env`** - Change default passwords to strong ones
+2. **Use environment variables** - Many hosting platforms inject env vars  
+3. **Never commit secrets** - The `.env` file stays local
+4. **Monitor access** - Check logs for unusual activity
+
+See **[📖 Production Security Guide](docs/PRODUCTION_SECURITY.md)** for complete deployment instructions.
+
+## �🔧 Configuration
 
 ### Environment Variables
 
 The system works out of the box, but you can customize it by creating a `.env` file:
 
 ```bash
-# Copy the template
-cp .env.example .env
+# Create your .env file
+./scripts/setup-secure-env.sh
 
 # Edit configuration
 # API Configuration

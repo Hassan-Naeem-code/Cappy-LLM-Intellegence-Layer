@@ -16,7 +16,7 @@ chmod +x setup.sh
 
 ```bash
 cd intelligence-layer
-cp .env.example .env
+../scripts/setup-secure-env.sh
 # Edit .env with your settings
 ```
 

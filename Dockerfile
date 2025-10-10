@@ -28,7 +28,16 @@ RUN pip install --no-cache-dir \
 
 # Copy only necessary application files
 COPY simple_api.py .
-COPY .env .
+
+# Create default environment file (can be overridden at runtime)
+RUN echo '# Default Cappy Configuration' > /app/.env && \
+    echo 'ENVIRONMENT=production' >> /app/.env && \
+    echo 'DEBUG=false' >> /app/.env && \
+    echo 'OLLAMA_BASE_URL=http://cappy-ollama:11434' >> /app/.env && \
+    echo 'QDRANT_HOST=cappy-qdrant' >> /app/.env && \
+    echo 'REDIS_HOST=cappy-redis' >> /app/.env && \
+    echo 'NEO4J_HOST=cappy-neo4j' >> /app/.env && \
+    echo 'POSTGRES_HOST=cappy-postgres' >> /app/.env
 
 # Create non-root user for security
 RUN useradd --create-home --shell /bin/bash cappy

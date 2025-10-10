@@ -2,12 +2,12 @@
 # LLM Intelligence Layer Project - .gitignore
 # ==============================================
 
-# Environment variables (CRITICAL - Never commit secrets!)
+# Environment variables (NEVER commit secrets!)
 .env
 .env.local
-.env.production
 .env.development
-*.env
+.env.staging
+.env.production
 
 # Python
 # --------
