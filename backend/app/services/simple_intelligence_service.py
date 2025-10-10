@@ -27,13 +27,25 @@ class SimpleIntelligenceService:
         self.knowledge_base = self._initialize_knowledge_base()
         self.ollama_base_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
         self.ollama_model = os.getenv("OLLAMA_MODEL", "llama3.2:3b")
-        self.client = httpx.AsyncClient(timeout=30.0)
+        self.client = httpx.AsyncClient(timeout=10.0)  # Reduced from 30s to 10s
+        # Simple in-memory cache for responses
+        self.response_cache = {}
+        self.cache_ttl = 300  # 5 minutes
         logger.info(f"Real Intelligence Service initialized with Ollama model: {self.ollama_model}")
     
     async def _generate_llm_response(self, prompt: str, context: str = "") -> Dict[str, Any]:
         """
         Generate response using Ollama LLM - REAL AI RESPONSES!
         """
+        # Check cache first
+        cache_key = hashlib.md5(f"{prompt}{context}".encode()).hexdigest()
+        if cache_key in self.response_cache:
+            cached_response, timestamp = self.response_cache[cache_key]
+            # Check if cache is still valid
+            if (datetime.utcnow() - timestamp).total_seconds() < self.cache_ttl:
+                logger.info("Returning cached response")
+                return cached_response
+
         try:
             # Build the full prompt with context
             system_prompt = """You are Cappy, an intelligent AI assistant with advanced reasoning capabilities. 
@@ -52,7 +64,7 @@ Keep responses informative but concise unless asked for details."""
                     "options": {
                         "temperature": 0.7,
                         "top_p": 0.9,
-                        "max_tokens": 500
+                        "num_predict": 1000  # Increased from 500 to allow longer responses
                     }
                 }
             )
@@ -63,13 +75,18 @@ Keep responses informative but concise unless asked for details."""
                 
                 # Calculate tokens (approximate)
                 tokens_used = len(prompt.split()) + len(generated_text.split())
-                
-                return {
+
+                response_data = {
                     "content": generated_text,
                     "tokens_used": tokens_used,
                     "model": self.ollama_model,
                     "success": True
                 }
+
+                # Cache the response
+                self.response_cache[cache_key] = (response_data, datetime.utcnow())
+
+                return response_data
             else:
                 logger.error(f"Ollama API error: {response.status_code}")
                 return self._fallback_response(prompt)

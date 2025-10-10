@@ -170,14 +170,14 @@ async def process_query(request: QueryRequest):
                     "options": {
                         "temperature": 0.7,
                         "top_p": 0.9,
-                        "max_tokens": request.max_tokens or 512
+                        "num_predict": request.max_tokens or 1000  # Increased default from 512 to 1000
                     }
                 }
                 
                 response = await http_client.post(
                     f"{ollama_url}/api/generate",
                     json=ollama_request,
-                    timeout=30.0
+                    timeout=10.0  # Reduced from 30s to 10s for faster failure detection
                 )
                 
                 if response.status_code == 200:
@@ -212,9 +212,9 @@ async def process_query(request: QueryRequest):
             f"Hi there! You asked about '{request.query}'. I'm Cappy, running on a complete AI intelligence infrastructure. While my language model is downloading, I can tell you that all core systems are operational - real-time monitoring, vector search, knowledge management, and feedback collection. Soon I'll have full conversational AI capabilities. How can I assist you with understanding the system or planning your AI workflows?",
         ]
         
-        # Simulate processing time
-        await asyncio.sleep(random.uniform(0.5, 1.5))
-        
+        # Removed artificial sleep delay for better performance
+        # await asyncio.sleep(random.uniform(0.5, 1.5))
+
         processing_time = time.time() - start_time
         query_id = f"q_{int(time.time() * 1000)}_{hash(request.query) % 10000}"
         
