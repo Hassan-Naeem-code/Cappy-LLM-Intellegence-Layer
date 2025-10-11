@@ -20,13 +20,13 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Install additional production dependencies
 RUN pip install --no-cache-dir \
     gunicorn==21.2.0 \
-    prometheus-client==0.17.1 \
-    opentelemetry-api==1.20.0 \
-    opentelemetry-sdk==1.20.0 \
     opentelemetry-instrumentation-fastapi==0.41b0 \
     opentelemetry-exporter-prometheus==1.12.0rc1
 
-# Copy only necessary application files
+# Copy intelligence layer (complete ML/DL system)
+COPY intelligence-layer/ ./intelligence-layer/
+
+# Copy application files
 COPY simple_api.py .
 
 # Create default environment file (can be overridden at runtime)

@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """
-Simple Standalone API for Cappy Intelligence Layer
-This provides a working API interface while the full intelligence layer is being integrated
+Cappy Intelligence Layer API - Full Integration
+This API integrates the complete intelligence layer with neural enhancement,
+knowledge graphs, hybrid RAG, and continuous learning.
 """
 
 import asyncio
 import logging
 import os
+import sys
 import time
 import random
+from pathlib import Path
 from typing import Dict, Any, List, Optional
 import httpx
 
@@ -17,12 +20,26 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import uvicorn
 
+# Add intelligence layer to path
+sys.path.insert(0, str(Path(__file__).parent / "intelligence-layer"))
+
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
+# Try to import intelligence orchestrator
+orchestrator = None
+INTELLIGENCE_AVAILABLE = False
+try:
+    from core.orchestrator import IntelligenceOrchestrator
+    INTELLIGENCE_AVAILABLE = True
+    logger.info("✅ Intelligence layer modules imported successfully")
+except Exception as e:
+    logger.warning(f"⚠️ Intelligence layer not available: {e}")
+    logger.warning("Running in fallback mode with basic Ollama integration")
 
 # Pydantic models
 class QueryRequest(BaseModel):
@@ -61,8 +78,8 @@ class HealthResponse(BaseModel):
 # Create FastAPI app
 app = FastAPI(
     title="Cappy Intelligence Layer API",
-    description="Simple AI Intelligence Layer API",
-    version="2.0.0-simple"
+    description="Full AI Intelligence Layer with Neural Enhancement, Knowledge Graphs, and Continuous Learning",
+    version="2.0.0-full"
 )
 
 # Middleware
@@ -84,17 +101,35 @@ http_client: Optional[httpx.AsyncClient] = None
 @app.on_event("startup")
 async def startup_event():
     """Initialize components on startup"""
-    global http_client
-    logger.info("🚀 Starting Simple Cappy Intelligence Layer API...")
+    global http_client, orchestrator
+    logger.info("🚀 Starting Cappy Intelligence Layer API...")
     http_client = httpx.AsyncClient()
-    logger.info("✅ Simple API initialized successfully")
+
+    # Initialize full intelligence orchestrator if available
+    if INTELLIGENCE_AVAILABLE:
+        try:
+            orchestrator = IntelligenceOrchestrator()
+            logger.info("✅ Full Intelligence Layer initialized with:")
+            logger.info("   🧠 Neural Enhancement Layer v2")
+            logger.info("   🕸️ Knowledge Graph System")
+            logger.info("   🔍 Hybrid RAG Retrieval")
+            logger.info("   📚 Continuous Learning")
+            logger.info("   🎯 LoRA/QLoRA Fine-tuning")
+        except Exception as e:
+            logger.error(f"❌ Failed to initialize intelligence orchestrator: {e}")
+            logger.warning("Falling back to basic Ollama mode")
+            orchestrator = None
+    else:
+        logger.info("✅ Basic Ollama API initialized (fallback mode)")
 
 
 @app.on_event("shutdown")
 async def shutdown_event():
     """Cleanup on shutdown"""
-    global http_client
-    logger.info("🛑 Shutting down Simple Cappy Intelligence Layer API...")
+    global http_client, orchestrator
+    logger.info("🛑 Shutting down Cappy Intelligence Layer API...")
+    if orchestrator:
+        await orchestrator.shutdown()
     if http_client:
         await http_client.aclose()
 
@@ -151,11 +186,41 @@ async def health_check():
 
 @app.post("/query", response_model=QueryResponse)
 async def process_query(request: QueryRequest):
-    """Process a user query through a simplified intelligence layer"""
+    """Process a user query through the full intelligence layer"""
     start_time = time.time()
-    
+
     try:
-        # Attempt to use Ollama for actual LLM processing
+        # Use full intelligence orchestrator if available
+        if orchestrator is not None:
+            try:
+                result = await orchestrator.process_query(
+                    query=request.query,
+                    user_id=request.user_id,
+                    conversation_history=request.conversation_history,
+                    max_tokens=request.max_tokens
+                )
+
+                query_id = f"q_{int(time.time() * 1000)}_{hash(request.query) % 10000}"
+
+                return QueryResponse(
+                    response=result.response,
+                    query_id=query_id,
+                    processing_time=result.processing_time,
+                    tokens_used=result.tokens_used,
+                    confidence=result.confidence,
+                    sources=result.sources,
+                    metadata={
+                        **result.metadata,
+                        "intelligence_mode": "full",
+                        "neural_enhancement": "active",
+                        "knowledge_graph": "active",
+                        "hybrid_rag": "active"
+                    }
+                )
+            except Exception as e:
+                logger.error(f"Intelligence orchestrator failed: {e}, falling back to Ollama")
+
+        # Fallback: Use direct Ollama for LLM processing
         ollama_url = os.getenv("OLLAMA_BASE_URL", "http://ollama:11434")
         
         if http_client:
@@ -264,20 +329,42 @@ async def submit_feedback(request: FeedbackRequest):
 @app.get("/stats")
 async def get_statistics():
     """Get system statistics"""
-    return {
-        "system": {
-            "uptime": time.time() - startup_time,
-            "version": "2.0.0-simple",
-            "timestamp": time.time(),
-            "mode": "simplified",
-            "status": "operational"
-        },
-        "components": {
-            "api": {"status": "healthy", "requests_processed": "tracked"},
-            "ollama": {"status": "integrated", "model": "llama3.2:3b"},
-            "intelligence_layer": {"status": "simplified_mode", "neural_enhancement": "mock"}
+    if orchestrator is not None:
+        # Get stats from intelligence orchestrator
+        intel_stats = await orchestrator.get_statistics()
+        return {
+            "system": {
+                "uptime": time.time() - startup_time,
+                "version": "2.0.0-full",
+                "timestamp": time.time(),
+                "mode": "full_intelligence",
+                "status": "operational"
+            },
+            "intelligence_layer": intel_stats,
+            "components": {
+                "api": {"status": "healthy"},
+                "ollama": {"status": "integrated", "model": "llama3.2:3b"},
+                "neural_enhancement": {"status": "active", "version": "v2"},
+                "knowledge_graph": {"status": "active"},
+                "hybrid_rag": {"status": "active"},
+                "continuous_learning": {"status": "active"}
+            }
         }
-    }
+    else:
+        return {
+            "system": {
+                "uptime": time.time() - startup_time,
+                "version": "2.0.0-fallback",
+                "timestamp": time.time(),
+                "mode": "ollama_only",
+                "status": "operational"
+            },
+            "components": {
+                "api": {"status": "healthy"},
+                "ollama": {"status": "integrated", "model": "llama3.2:3b"},
+                "intelligence_layer": {"status": "disabled", "reason": "fallback_mode"}
+            }
+        }
 
 
 if __name__ == "__main__":

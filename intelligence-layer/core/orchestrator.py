@@ -43,7 +43,7 @@ from ml.feature_engineering import FeatureEngineer
 from ml.model_registry import ModelRegistry
 # Import pipeline
 from pipelines.query_pipeline import QueryPipeline
-from utils.cache import SimpleCache
+from utils.redis_cache import RedisCache
 # Import monitoring and caching
 from utils.monitoring import metrics
 
@@ -95,9 +95,13 @@ class IntelligenceOrchestrator:
             print(f"⚠️ Retriever initialization failed: {e}")
             self.retriever = None
 
-        # Initialize cache
-        self.cache = SimpleCache(
-            default_ttl=self.config["databases"]["redis"]["default_ttl"]
+        # Initialize Redis cache (distributed)
+        redis_config = self.config["databases"]["redis"]
+        self.cache = RedisCache(
+            host=os.getenv("REDIS_HOST", redis_config["host"]),
+            port=redis_config["port"],
+            db=redis_config["db"],
+            default_ttl=redis_config["default_ttl"]
         )
 
         # Initialize new intelligence components
@@ -462,15 +466,21 @@ Keep responses informative but concise unless asked for details."""
             )
             full_prompt = f"{system_prompt}{context_section}{history_text}\n\nUser: {query}\n\nCappy:"
 
-            # Call Ollama API
+            # Call Ollama API with optimized settings
             response = await self.http_client.post(
                 f"{self.ollama_base_url}/api/generate",
                 json={
                     "model": self.ollama_model,
                     "prompt": full_prompt,
                     "stream": False,
-                    "options": {"temperature": 0.7, "top_p": 0.9, "max_tokens": 500},
+                    "options": {
+                        "temperature": 0.7,
+                        "top_p": 0.9,
+                        "num_predict": 256,  # Reduced from 500 for faster responses
+                        "num_ctx": 2048,     # Context window
+                    },
                 },
+                timeout=15.0  # Increased timeout for reliability
             )
 
             if response.status_code == 200:
