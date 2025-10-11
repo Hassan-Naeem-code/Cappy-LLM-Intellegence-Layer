@@ -43,9 +43,9 @@ from ml.feature_engineering import FeatureEngineer
 from ml.model_registry import ModelRegistry
 # Import pipeline
 from pipelines.query_pipeline import QueryPipeline
-from utils.redis_cache import RedisCache
 # Import monitoring and caching
 from utils.monitoring import metrics
+from utils.redis_cache import RedisCache
 
 
 @dataclass
@@ -101,7 +101,7 @@ class IntelligenceOrchestrator:
             host=os.getenv("REDIS_HOST", redis_config["host"]),
             port=redis_config["port"],
             db=redis_config["db"],
-            default_ttl=redis_config["default_ttl"]
+            default_ttl=redis_config["default_ttl"],
         )
 
         # Initialize new intelligence components
@@ -477,10 +477,10 @@ Keep responses informative but concise unless asked for details."""
                         "temperature": 0.7,
                         "top_p": 0.9,
                         "num_predict": 256,  # Reduced from 500 for faster responses
-                        "num_ctx": 2048,     # Context window
+                        "num_ctx": 2048,  # Context window
                     },
                 },
-                timeout=15.0  # Increased timeout for reliability
+                timeout=15.0,  # Increased timeout for reliability
             )
 
             if response.status_code == 200:

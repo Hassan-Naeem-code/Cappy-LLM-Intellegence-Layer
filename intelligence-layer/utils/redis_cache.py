@@ -6,6 +6,7 @@ import hashlib
 import json
 import pickle
 from typing import Any, Optional
+
 import redis
 from redis import Redis
 
@@ -16,7 +17,13 @@ class RedisCache:
     Provides persistent, distributed caching across multiple instances.
     """
 
-    def __init__(self, host: str = "localhost", port: int = 6379, db: int = 0, default_ttl: int = 3600):
+    def __init__(
+        self,
+        host: str = "localhost",
+        port: int = 6379,
+        db: int = 0,
+        default_ttl: int = 3600,
+    ):
         """
         Initialize Redis cache.
 
@@ -34,13 +41,15 @@ class RedisCache:
                 decode_responses=False,  # We'll handle encoding ourselves for pickle
                 socket_connect_timeout=5,
                 socket_timeout=5,
-                retry_on_timeout=True
+                retry_on_timeout=True,
             )
             # Test connection
             self.redis_client.ping()
             self.default_ttl = default_ttl
             self.prefix = "cappy:"  # Namespace prefix
-            print(f"✅ Redis cache initialized (host={host}, port={port}, distributed=True)")
+            print(
+                f"✅ Redis cache initialized (host={host}, port={port}, distributed=True)"
+            )
         except redis.ConnectionError as e:
             print(f"❌ Redis connection failed: {e}")
             print("⚠️  Falling back to in-memory cache")
@@ -131,7 +140,7 @@ class RedisCache:
             return {
                 "total_entries": len(self.cache),
                 "cache_type": "in-memory (fallback)",
-                "distributed": False
+                "distributed": False,
             }
 
         try:
@@ -148,7 +157,7 @@ class RedisCache:
                 "total_commands_processed": info.get("total_commands_processed", 0),
                 "keyspace_hits": info.get("keyspace_hits", 0),
                 "keyspace_misses": info.get("keyspace_misses", 0),
-                "hit_rate": self._calculate_hit_rate(info)
+                "hit_rate": self._calculate_hit_rate(info),
             }
         except Exception as e:
             print(f"⚠️  Redis stats error: {e}")
