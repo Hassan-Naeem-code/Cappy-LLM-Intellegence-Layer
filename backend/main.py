@@ -15,12 +15,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent / "intelligence-layer"))
 
 from core.orchestrator import IntelligenceOrchestrator
+from bots.bot_orchestrator import BotOrchestrator
 
 # Create FastAPI app
 app = FastAPI(
     title="Cappy Backend API",
-    description="Backend API with Intelligence Layer",
-    version="1.0.0"
+    description="Backend API with 3-Bot Layer + Intelligence Layer",
+    version="2.0.0"
 )
 
 # CORS
@@ -32,23 +33,36 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Initialize intelligence layer
-orchestrator = None
+# Initialize bot layer and intelligence layer
+bot_orchestrator = None
+intelligence_orchestrator = None
 
 
 @app.on_event("startup")
 async def startup():
     """Initialize on startup"""
-    global orchestrator
-    orchestrator = IntelligenceOrchestrator()
-    print("✅ Backend started with Intelligence Layer")
+    global bot_orchestrator, intelligence_orchestrator
+    
+    print("🚀 Initializing Cappy with 3-Bot Layer...")
+    
+    # Initialize intelligence layer first
+    intelligence_orchestrator = IntelligenceOrchestrator()
+    
+    # Initialize bot orchestrator with intelligence layer
+    bot_orchestrator = BotOrchestrator(intelligence_orchestrator)
+    
+    print("✅ Backend started with 3-Bot Layer + Intelligence Layer")
+    print("   🤖 Bot Layer: TechBot, ChatBot, AnalystBot")
+    print("   🧠 Intelligence Layer: Neural Enhancement, Knowledge Graph, RAG")
 
 
 @app.on_event("shutdown")
 async def shutdown():
     """Cleanup on shutdown"""
-    if orchestrator:
-        await orchestrator.shutdown()
+    if bot_orchestrator:
+        await bot_orchestrator.shutdown()
+    if intelligence_orchestrator:
+        await intelligence_orchestrator.shutdown()
 
 
 # Request/Response Models
@@ -103,25 +117,34 @@ async def health():
 @app.post("/api/query", response_model=QueryResponse)
 async def process_query(request: QueryRequest):
     """
-    Process query through intelligence layer
+    Process query through 3-bot layer + intelligence layer
     """
     try:
-        result = await orchestrator.process_query(
+        # Process through bot orchestrator (which handles routing and intelligence layer)
+        bot_result = await bot_orchestrator.process_query(
             query=request.query,
             user_id=request.user_id,
             conversation_history=request.conversation_history,
             max_tokens=request.max_tokens
         )
 
+        # Convert bot orchestrator response to QueryResponse
         return QueryResponse(
-            response=result.response,
-            intent=result.intent,
-            entities=result.entities,
-            sources=result.sources,
-            tokens_used=result.tokens_used,
-            confidence=result.confidence,
-            processing_time=result.processing_time,
-            metadata=result.metadata
+            response=bot_result.final_response,
+            intent="general",  # Could be enhanced with intent detection
+            entities=[],  # Could be enhanced with entity extraction
+            sources=[],  # Sources from intelligence layer if used
+            tokens_used=0,  # Could be calculated from intelligence layer
+            confidence=bot_result.bot_confidence,
+            processing_time=bot_result.total_processing_time,
+            metadata={
+                "bot_used": bot_result.bot_used,
+                "bot_type": bot_result.bot_type,
+                "routing_confidence": bot_result.routing_confidence,
+                "intelligence_layer_used": bot_result.intelligence_layer_used,
+                "bot_processing_time": bot_result.bot_processing_time,
+                **bot_result.metadata
+            }
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -129,10 +152,18 @@ async def process_query(request: QueryRequest):
 
 @app.get("/api/stats")
 async def get_stats():
-    """Get intelligence layer statistics"""
+    """Get bot layer and intelligence layer statistics"""
     try:
-        stats = await orchestrator.get_statistics()
-        return stats
+        # Get bot orchestrator stats (includes bot routing and intelligence layer)
+        bot_stats = await bot_orchestrator.get_statistics()
+        
+        # Get intelligence layer stats separately
+        intel_stats = await intelligence_orchestrator.get_statistics()
+        
+        return {
+            "bot_layer": bot_stats,
+            "intelligence_layer": intel_stats
+        }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -155,7 +186,7 @@ async def get_conversations():
 
 @app.post("/api/chat/message")
 async def send_message(request: ChatRequest):
-    """Send message - frontend compatibility endpoint"""
+    """Send message - frontend compatibility endpoint with 3-bot layer"""
     import time
     import uuid
     
@@ -165,8 +196,8 @@ async def send_message(request: ChatRequest):
         # Generate conversation ID if not provided
         conversation_id = request.conversation_id or str(uuid.uuid4())
         
-        # Process through intelligence layer
-        result = await orchestrator.process_query(
+        # Process through bot orchestrator (3-bot layer + intelligence layer)
+        result = await bot_orchestrator.process_query(
             query=request.message,
             user_id=f"user_{hash(conversation_id) % 10000}",
             conversation_history=[],
@@ -176,15 +207,17 @@ async def send_message(request: ChatRequest):
         response_time = time.time() - start_time
         
         return ChatResponse(
-            message=result.response,
+            message=result.final_response,
             conversation_id=conversation_id,
             response_time=response_time,
             intelligence_metadata={
-                "tokens_used": result.tokens_used,
-                "confidence": result.confidence,
-                "processing_time": result.processing_time,
-                "intent": result.intent,
-                "sources_count": len(result.sources)
+                "bot_used": result.bot_used,
+                "bot_type": result.bot_type,
+                "routing_confidence": result.routing_confidence,
+                "bot_confidence": result.bot_confidence,
+                "intelligence_layer_used": result.intelligence_layer_used,
+                "bot_processing_time": result.bot_processing_time,
+                "total_processing_time": result.total_processing_time,
             }
         )
         

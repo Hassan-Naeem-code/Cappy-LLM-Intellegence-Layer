@@ -23,10 +23,13 @@ RUN pip install --no-cache-dir \
     opentelemetry-instrumentation-fastapi==0.41b0 \
     opentelemetry-exporter-prometheus==1.12.0rc1
 
-# Copy intelligence layer (complete ML/DL system)
+# Copy intelligence layer (complete ML/DL system including 3-bot layer)
 COPY intelligence-layer/ ./intelligence-layer/
 
-# Copy application files
+# Copy backend application files
+COPY backend/ ./backend/
+
+# Copy simple API (fallback)
 COPY simple_api.py .
 
 # Create default environment file (can be overridden at runtime)
@@ -58,6 +61,6 @@ EXPOSE 8001 9090
 ENV PYTHONUNBUFFERED=1
 ENV LOG_LEVEL=INFO
 
-# Start command
+# Start command (use backend with 3-bot layer)
 WORKDIR /app
-CMD ["python", "simple_api.py"]
+CMD ["python", "-m", "uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8001"]
